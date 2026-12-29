@@ -1,0 +1,17 @@
+Modele 3D użyte w grze. Licencja wszystkich: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+Odrzutowiec: "F22 Raptor FREE", autor: NLM
+  https://sketchfab.com/3d-models/f22-raptor-free-2a64abf0866a405c865466c7642ca689
+  Zmiany: dopasowany rozmiar i ustawienie, części połączone, usunięta drabinka i niewidoczne rakiety z komory, jednolite tekstury zmniejszone, prostsze szkło kabiny, animacja podwozia i stery podłączone do gry, dodany płomień silników, lżejsza siatka (mniej trójkątów) i gęstsza siatka w miejscach cienia w zakamarkach, z zapisanym w niej zaciemnieniem.
+
+Wieża kontroli lotów: "Air Traffic Control Tower", autor: abass20
+  https://sketchfab.com/3d-models/air-traffic-control-tower-84f215391662453680e646649d42b264
+  Zmiany: wersja z teksturami 1K, części połączone w jedną, lżejsza siatka (mniej trójkątów) i gęstsza siatka w miejscach cienia w zakamarkach, z zapisanym w niej zaciemnieniem.
+
+Hangary: "j type hanger", autor: ElectricL (ElectricLeo)
+  https://sketchfab.com/3d-models/j-type-hanger-d86713d61b4941378a6ad21569e0cbac
+  Zmiany: obrót, wpuszczenie podstawy w ziemię, trzy kopie, lżejsza siatka (mniej trójkątów) i gęstsza siatka w miejscach cienia w zakamarkach, z zapisanym w niej zaciemnieniem.
+
+Drzewa: "Low Poly Forest Tree Pack", autor: 99.Miles
+  https://sketchfab.com/3d-models/low-poly-forest-tree-pack-5ff5a51e74324845a4e4905f182dfb2b
+  Zmiany: wybrane 8 drzew, zmieniona wysokość, ostre krawędzie przezroczystości, uproszczona wersja w oddali.

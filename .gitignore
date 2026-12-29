@@ -1,0 +1,10 @@
+# publikowane jest tylko to, co niżej
+/*
+!/index.html
+!/css/
+!/js/
+!/lib/
+!/modele/
+!/README.md
+!/.nojekyll
+!/.gitignore

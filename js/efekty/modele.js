@@ -1,0 +1,193 @@
+/* EFEKT „Modele 3D”: gotowe modele zamiast prostych brył. Autorzy i licencje: modele/AUTORZY-MODELI.txt
+   Pliki modele/*.js to modele GLB zapisane jako tekst, dzięki temu działają z dwukliku, bez serwera. */
+(function () {
+  const L = globalThis.LOT, m = L.materialy, T = L.teren, V3 = THREE.Vector3;
+  const napis = document.getElementById('ladowanie-modeli'), guziki = ['b-pas', 'b-ladowanie'].map(i => document.getElementById(i));
+
+  const skrypt = src => new Promise((ok, zle) => { const s = document.createElement('script'); s.src = src; s.onload = () => { s.remove(); ok(); }; s.onerror = () => zle(new Error('Brak pliku ' + src)); document.head.append(s); });
+  async function wczytaj(nazwa) {
+    await skrypt('modele/' + nazwa + '.js');
+    const t = atob(globalThis.LOT_MODELE[nazwa]); delete globalThis.LOT_MODELE[nazwa];
+    const b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i);
+    const g = await new THREE.GLTFLoader().parseAsync(b.buffer, ''), s = g.scene; s.animations = g.animations; s.updateMatrixWorld(true); return s;
+  }
+  /* lżejsze wersje siatek z pliku modele/uproszczone.js; pełna zostaje w userData.pelna i dalej rzuca cień */
+  const numery = t => { const s = atob(t), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Uint16Array(u.buffer); };
+  function wybierz(pelna, ind) {
+    const nr = new Map(), nowe = new Uint16Array(ind.length); ind.forEach((v, i) => { if (!nr.has(v)) nr.set(v, nr.size); nowe[i] = nr.get(v); });
+    const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(pelna.attributes)) { const t = new Float32Array(nr.size * a.itemSize); for (const [v, k] of nr) for (let j = 0; j < a.itemSize; j++) t[k * a.itemSize + j] = a.array[v * a.itemSize + j]; g.setAttribute(n, new THREE.BufferAttribute(t, a.itemSize)); }
+    return g.setIndex(new THREE.BufferAttribute(nowe, 1));
+  }
+  function odchudz(korzen, spis) {
+    const l = siatki(korzen).filter(o => o.material.isMeshStandardMaterial); if (l.length !== spis?.length || l.some((o, i) => o.geometry.attributes.position.count !== spis[i][0])) { console.warn('uproszczone.js nie pasuje do modelu, zostaje pełny'); return []; }
+    l.forEach((o, i) => { const p = o.geometry; o.userData.pelna = p; o.userData.zew = o.geometry = wybierz(p, numery(spis[i][1])); if (spis[i][2] != null) o.userData.kok = wybierz(p, numery(spis[i][2])); }); return l;
+  }
+  const siatki = s => { const l = []; s.traverse(o => { if (o.isMesh) l.push(o); }); return l; };
+  /* skleja siatki o tym samym materiale; M = dodatkowe przekształcenie do układu gry */
+  function sklej(lista, M) {
+    const wg = new Map(), grupa = new THREE.Group();
+    for (const o of lista) {
+      const g = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'uv']) g.setAttribute(a, o.geometry.attributes[a].clone());
+      if (o.geometry.index) g.setIndex(o.geometry.index.clone());
+      const W = M.clone().multiply(o.matrixWorld); g.applyMatrix4(W);
+      if (W.determinant() < 0 && g.index) { const i = g.index.array; for (let k = 0; k < i.length; k += 3) { const t = i[k]; i[k] = i[k + 1]; i[k + 1] = t; } }
+      wg.has(o.material) ? wg.get(o.material).push(g) : wg.set(o.material, [g]);
+    }
+    for (const [mt, gg] of wg) { const s = new THREE.Mesh(THREE.mergeGeometries(gg), mt); s.castShadow = !mt.transparent; s.receiveShadow = true; grupa.add(s); }
+    return grupa;
+  }
+
+  /* ---------- odrzutowiec: 18,8 m długości, 13,7 m rozpiętości ---------- */
+  function raptor(scena, uproszczone) {
+    const SK = 6.8, CHOWANE = .42, WYSUNIETE = 6.67;   /* sekundy animacji: podwozie w kadłubie i wysunięte */
+    const w = n => { const o = scena.getObjectByName(n); if (!o) throw new Error('Brak części modelu: ' + n); return o; };
+    /* prawa strona samolotu to w modelu ujemne x */
+    const stery = { klapaP: 'Empty011_43', klapaL: 'Empty009_39', lotkaP: 'Empty012_45', lotkaL: 'Empty010_41', wysokoscP: 'Cube044_79', wysokoscL: 'Cube043_66', kierunekP: 'Empty007_35', kierunekL: 'Empty008_37' };
+    const podwozie = ['Cube055_27', 'Cube059_32', 'Empty003_12', 'Empty004_16', 'Empty005_18', 'Cylinder013_25', 'Cube056_28', 'Cylinder018_31', 'Cube060_33', 'Cube016_68', 'Cube050_69', 'Cube051_70', 'Cube052_71', 'Cube048_91', 'Cube049_92'];
+    const animacja = scena.animations[0], mikser = new THREE.AnimationMixer(scena);
+    const calosc = mikser.clipAction(animacja); calosc.play(); mikser.setTime(CHOWANE);
+    const poza = new Map(); scena.traverse(o => poza.set(o, [o.position.clone(), o.quaternion.clone()]));
+    calosc.stop(); mikser.uncacheClip(animacja); poza.forEach(([p, q], o) => { o.position.copy(p); o.quaternion.copy(q); });
+    scena.updateMatrixWorld(true);
+
+    /* części nieruchome względem siebie sklejone w jedną, żeby karta graficzna miała mniej pracy */
+    const korzen = w('GLTF_SceneRootNode'), ruchome = new Set([...Object.values(stery), ...podwozie].map(w)), grupy = new Map([[korzen, []]]);
+    let szklo = null;
+    for (const o of siatki(scena)) { let r = o; while (r !== korzen && !ruchome.has(r)) r = r.parent; grupy.has(r) ? grupy.get(r).push(o) : grupy.set(r, [o]); if (o.material.transparent) szklo = o.material; }
+    const sklejone = [...grupy].map(([r, l]) => [r, sklej(l, r.matrixWorld.clone().invert())]);
+    for (const [r, g] of sklejone) { for (const c of [...r.children]) if (r !== korzen || !ruchome.has(c)) r.remove(c); r.add(g); }
+
+    const klip = new THREE.AnimationClip('podwozie', -1, animacja.tracks.filter(t => podwozie.includes(t.name.split('.')[0]))); mikser.clipAction(klip).play();
+    const s0 = {}; for (const [k, n] of Object.entries(stery)) { const o = w(n); s0[k] = { o, q: o.quaternion.clone() }; }
+    const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), dq = new THREE.Quaternion(), obroc = (k, os, a) => s0[k].o.quaternion.copy(s0[k].q).multiply(dq.setFromAxisAngle(os, a));
+
+    const gr = new THREE.Group(); gr.name = 'odrzutowiec: model';
+    /* koła główne dokładnie tam, gdzie styka się z ziemią samolot w fizyce */
+    mikser.setTime(WYSUNIETE); scena.updateMatrixWorld(true);
+    const kola = new THREE.Box3().setFromObject(w('Cylinder013_25')), srodek = kola.getCenter(new V3()), przod = new THREE.Box3().setFromObject(w('Empty003_12'));
+    scena.scale.setScalar(SK); scena.rotation.y = Math.PI; scena.position.set(0, -kola.min.y * SK, srodek.z * SK);
+    /* drobny obrót wokół kół głównych (około 1 stopnia), żeby przednie koło też stało na ziemi, a nie w niej */
+    const os = new THREE.Group(); os.position.set(0, -L.dane.kolaY, L.dane.kolaZ); os.add(scena); gr.add(os);
+    os.rotation.x = Math.atan2(kola.min.y - przod.min.y, przod.getCenter(new V3()).z - srodek.z); gr.updateMatrixWorld(true);
+    const wGrze = (x, y, z) => new V3(x, y, z).applyMatrix4(scena.matrixWorld);
+
+    const plomienie = [-1, 1].map(k => { const p = new THREE.Mesh(new THREE.ConeGeometry(.36, 3.6, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 1.8), m.plomien); p.position.copy(wGrze(k * .11, .135, -1.02)); gr.add(p); return p; });
+    const lekkie = odchudz(gr, uproszczone.jet); let bylKokpit = false;
+    const kryciePoza = szklo.opacity; let ostatnie = -1;
+    return {
+      gr, oko: wGrze(0, .295, .7),
+      odswiez() { bylKokpit = null; },
+      widokKokpitu(tak) { if (tak !== bylKokpit) { bylKokpit = tak; for (const o of lekkie) o.geometry = tak ? o.userData.kok : L.ao?.wl && o.userData.zewAO || o.userData.zew; } szklo.visible = !(tak && L.gra.samolot.bezSzyby); szklo.opacity = tak ? (L.gra.samolot.kokpit3d ? .04 : .1) : kryciePoza; },
+      klatka(s) {
+        if (s.podwozie !== ostatnie) { ostatnie = s.podwozie; mikser.setTime(CHOWANE + (WYSUNIETE - CHOWANE) * s.podwozie); }
+        const kl = s.klapy * .3, z = s.ster.z * .35;
+        obroc('klapaP', X, -kl); obroc('klapaL', X, -kl); obroc('lotkaP', X, z); obroc('lotkaL', X, -z);
+        obroc('wysokoscP', X, s.ster.x * .3); obroc('wysokoscL', X, s.ster.x * .3); obroc('kierunekP', Y, s.ster.y * .35); obroc('kierunekL', Y, s.ster.y * .35);
+        const f = Math.max(0, (s.silnik - .75) / .25); for (const p of plomienie) { p.visible = f > .02; p.scale.set(1, .8, .4 + f * (.75 + .15 * Math.random())); }
+      },
+    };
+  }
+
+  /* ---------- lotnisko ---------- */
+  function lotnisko(wieza, hangar, uproszczone) {
+    const g = new THREE.Group(); g.name = 'lotnisko: modele';
+    for (const b of T.budynki) {
+      if (b.rodzaj === 'wieza') { const w = sklej(siatki(wieza), new THREE.Matrix4().makeTranslation(b.x, 0, b.z)); odchudz(w, uproszczone.wieza); g.add(w); }
+      /* fundament (dolne 2,8 m modelu) jest pod ziemią, wrota w stronę płyty postojowej (zachód) */
+      if (b.rodzaj === 'hangar') { const h = g.userData.h || (g.userData.h = sklej(siatki(hangar), new THREE.Matrix4().makeRotationY(-Math.PI / 2).multiply(new THREE.Matrix4().makeTranslation(.85, -.05, -.09)))); if (!h.userData.lekki) { h.userData.lekki = 1; odchudz(h, uproszczone.hangar); } const k = h.clone(); k.children.forEach((o, i) => { o.userData = h.children[i].userData; }); k.position.set(b.x, 0, b.z); g.add(k); }
+    }
+    return g;
+  }
+
+  /* ---------- drzewa: blisko pełny model, dalej dwa skrzyżowane obrazki ---------- */
+  function las(scena, renderer) {
+    const GRANICA = 700, ZAPAS = 80, grupa = new THREE.Group(); grupa.name = 'drzewa: modele';
+    const wzory = siatki(scena).sort((a, b) => a.name < b.name ? -1 : 1).map(o => {
+      const g = sklej([o], new THREE.Matrix4()).children[0].geometry; g.computeBoundingBox(); const bb = g.boundingBox, p = g.attributes.position;
+      let sx = 0, sz = 0, n = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) < bb.min.y + .3) { sx += p.getX(i); sz += p.getZ(i); n++; }
+      const h = bb.max.y - bb.min.y; g.translate(-sx / n, -bb.min.y, -sz / n).scale(1 / h, 1 / h, 1 / h); g.computeBoundingBox();
+      /* listki to płaskie kartki: światło liczone jak dla całej korony, inaczej połowa z nich jest czarna */
+      const nor = g.attributes.normal, w = new V3(); for (let i = 0; i < p.count; i++) { w.set(p.getX(i), .06, p.getZ(i)).normalize(); nor.setXYZ(i, w.x, w.y, w.z); }
+      return g;
+    });
+    const mat = siatki(scena)[0].material; mat.transparent = false; mat.depthWrite = true; mat.alphaTest = .4;
+
+    /* obrazki do oddali: każde drzewo sfotografowane raz przy starcie */
+    const cel = new THREE.WebGLRenderTarget(1024, 1024, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace });
+    const studio = new THREE.Scene(), aparat = new THREE.OrthographicCamera(-.25, .25, 1, 0, -2, 2), foto = new THREE.MeshBasicMaterial({ map: mat.map, alphaTest: .4, side: THREE.DoubleSide });
+    const stare = [renderer.getRenderTarget(), renderer.getClearColor(new THREE.Color()), renderer.getClearAlpha(), renderer.autoClear];
+    renderer.autoClear = false; renderer.setClearColor(0x2c3520, 0); cel.scissorTest = false; renderer.setRenderTarget(cel); renderer.clear();
+    wzory.forEach((g, i) => { cel.viewport.set(i % 4 * 256, (i >> 2) * 512, 256, 512); renderer.setRenderTarget(cel); studio.clear(); studio.add(new THREE.Mesh(g, foto)); renderer.render(studio, aparat); });
+    renderer.setRenderTarget(stare[0]); renderer.setClearColor(stare[1], stare[2]); renderer.autoClear = stare[3]; foto.dispose();
+
+    const matDal = new THREE.MeshStandardMaterial({ map: cel.texture, alphaTest: .3, side: THREE.DoubleSide, roughness: 1 });
+    /* ta sama granica w obu materiałach, więc drzewo jest zawsze dokładnie w jednej wersji */
+    const granica = (mt, warunek) => { mt.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\n if (distance(cameraPosition.xz, instanceMatrix[3].xz) ${warunek} ${GRANICA}.) transformed = vec3(0.);\n#endif`); }; mt.customProgramCacheKey = () => 'las' + warunek; };
+    granica(mat, '>='); granica(matDal, '<');
+
+    const krzyz = wzory.map((_, i) => {
+      const g = THREE.mergeGeometries([0, Math.PI / 2].map(k => new THREE.PlaneGeometry(.5, 1).translate(0, .5, 0).rotateY(k))), uv = g.attributes.uv, nor = g.attributes.normal, p = g.attributes.position;
+      for (let k = 0; k < uv.count; k++) { uv.setXY(k, (i % 4 + uv.getX(k)) / 4, ((i >> 2) + uv.getY(k)) / 2); const n = new V3(p.getX(k) * .5, .06, p.getZ(k) * .5).normalize(); nor.setXYZ(k, n.x, n.y, n.z); }
+      return g;
+    });
+    /* liściaste (złote) rzadziej niż iglaste */
+    const zlote = new Set([1, 4]), iglaste = wzory.map((_, i) => i).filter(i => !zlote.has(i));
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), os = new V3(0, 1, 0), poz = new V3(), sk = new V3();
+    const spis = T.drzewa.map((t, n) => { const l = T.los(n, 77); return { x: t.x, z: t.z, w: l < .12 ? (l < .06 ? 1 : 4) : iglaste[Math.floor(T.los(n, 78) * iglaste.length)], M: M.compose(poz.set(t.x, t.y - .3, t.z), q.setFromAxisAngle(os, t.o * 6.28), sk.set(t.w, t.w, t.w)).clone() }; });
+    const pola = new Map(); for (const t of spis) { const k = [t.w, Math.floor(t.x / 4000), Math.floor(t.z / 4000)].join(); pola.has(k) ? pola.get(k).push(t) : pola.set(k, [t]); }
+    for (const l of pola.values()) { const s = new THREE.InstancedMesh(krzyz[l[0].w], matDal, l.length); l.forEach((t, i) => s.setMatrixAt(i, t.M)); s.computeBoundingSphere(); grupa.add(s); }
+    const blisko = wzory.map((g, i) => { const s = new THREE.InstancedMesh(g, mat, Math.max(1, spis.filter(t => t.w === i).length)); s.count = 0; s.castShadow = true; s.frustumCulled = false; s.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grupa.add(s); return s; });
+    const srodek = new V3(1e9, 0, 0);
+    return {
+      grupa,
+      klatka(kam) {
+        if (Math.hypot(kam.x - srodek.x, kam.z - srodek.z) < ZAPAS * .8) return;
+        srodek.copy(kam); const ile = blisko.map(() => 0), R2 = (GRANICA + ZAPAS) ** 2;
+        for (const t of spis) if ((t.x - kam.x) ** 2 + (t.z - kam.z) ** 2 < R2) blisko[t.w].setMatrixAt(ile[t.w]++, t.M);
+        blisko.forEach((s, i) => { s.count = ile[i]; s.visible = ile[i] > 0; s.instanceMatrix.clearUpdateRanges(); s.instanceMatrix.addUpdateRange(0, ile[i] * 16); s.instanceMatrix.needsUpdate = true; });
+      },
+    };
+  }
+
+  /* najpierw sama głębia (bez koloru), potem kolor: karta liczy drogi połysk i cienie tylko dla tego, co naprawdę widać */
+  function glebia(gra) {
+    const mat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }), gr = new THREE.Group(), zestawy = [];
+    gr.name = 'sama glebia'; gr.matrixWorldAutoUpdate = false; gra.scena.add(gr);
+    const widac = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    return {
+      gr,
+      dodaj(korzen) {
+        const l = []; korzen.traverse(o => { if (!o.isMesh || o.material.transparent || o.material.alphaTest || !(o.material.isMeshStandardMaterial || o.material.isMeshLambertMaterial)) return; const k = new THREE.Mesh(o.geometry, mat); k.matrixAutoUpdate = k.matrixWorldAutoUpdate = false; k.matrixWorld = o.matrixWorld; k.renderOrder = -7; o.renderOrder = -6; gr.add(k); l.push([o, k]); });
+        zestawy.push([korzen, l]);
+      },
+      klatka() { for (const [korzen, l] of zestawy) { const w = widac(korzen); for (const [o, k] of l) { k.visible = w && o.visible; k.geometry = o.geometry === o.userData.zewAO ? o.userData.zew : o.userData.lekka || o.geometry; } } },
+    };
+  }
+
+  async function przygotuj() {
+    const gra = L.gra, [sj, sw, sh, sd] = await Promise.all(['f22', 'wieza', 'hangar', 'drzewa'].map(wczytaj));
+    await skrypt('modele/uproszczone.js'); const upr = globalThis.LOT_MODELE.uproszczone; delete globalThis.LOT_MODELE.uproszczone;
+    const jet = raptor(sj, upr), lot = lotnisko(sw, sh, upr), drz = las(sd, gra.renderer);
+    const ostrosc = Math.min(4, gra.renderer.capabilities.getMaxAnisotropy()), tekstury = new Set();
+    for (const g of [jet.gr, lot, drz.grupa]) g.traverse(o => { if (o.isMesh) for (const v of Object.values(o.material)) if (v?.isTexture && !v.isRenderTargetTexture) tekstury.add(v); });
+    for (const t of tekstury) { t.anisotropy = ostrosc; gra.renderer.initTexture(t); }
+
+    /* wszystko trafia do sceny od razu, a przełącznik tylko pokazuje i chowa */
+    gra.samolot.obiekt.add(jet.gr); gra.scena.add(lot, drz.grupa);
+    if (L.ao) { await skrypt('modele/zaciemnienie.js'); L.ao.modele(jet.gr, lot, globalThis.LOT_MODELE.zaciemnienie); delete globalThis.LOT_MODELE.zaciemnienie; jet.odswiez(); }
+    const gl = glebia(gra); gl.dodaj(jet.gr); gl.dodaj(lot); if (L.kokpit3d) gl.dodaj(L.kokpit3d.grupa);
+    const kameraBryl = gra.samolot.kameraZa.clone(), kameraModelu = new V3(0, 4.9, 23.5);   /* większy samolot, kamera trochę dalej */
+    const pokaz = tak => {
+      gl.gr.visible = jet.gr.visible = lot.visible = drz.grupa.visible = tak; gra.samolot.bryly.visible = gra.swiat.drzewa.visible = !tak;
+      for (const o of gra.swiat.lotnisko.userData.zamienne) o.visible = !tak;
+      gra.samolot.gotowy = tak ? jet : null; gra.samolot.oko.copy(tak ? jet.oko : gra.samolot.okoBryl); gra.samolot.kameraZa.copy(tak ? kameraModelu : kameraBryl);
+      T.przeszkodyModeli(tak);
+    };
+    pokaz(true); drz.klatka(gra.kamera.position); L.cienie?.oplecWszystko(); L.roughness?.oplecWszystko(); L.ao?.oplecWszystko(); await gra.renderer.compileAsync(gra.scena, gra.kamera); pokaz(false);
+    L.efekty.dodaj('modele', { wlacz() { pokaz(true); }, wylacz() { pokaz(false); }, klatka(g) { drz.klatka(g.kamera.position); gl.klatka(); } });
+  }
+
+  guziki.forEach(g => { g.disabled = true; }); napis.textContent = 'Wczytuję modele…';
+  przygotuj().then(() => { napis.textContent = ''; }, e => { console.error(e); napis.textContent = 'Nie udało się wczytać modeli, gra działa na prostych bryłach.'; })
+    .finally(() => { guziki.forEach(g => { g.disabled = false; }); });
+})();
