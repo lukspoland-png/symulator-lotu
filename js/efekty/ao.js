@@ -8,7 +8,7 @@
   const L = globalThis.LOT, gra = L.gra, { scena, kamera, swiat } = gra, T = L.teren, V3 = THREE.Vector3;
   let wl = false;
   const PUSTA = new THREE.DataTexture(new Uint8Array(4), 1, 1); PUSTA.needsUpdate = true;
-  const U = { aoSam: { value: PUSTA }, aoBud: { value: PUSTA }, aoM: { value: new THREE.Matrix4() }, aoW: { value: new THREE.Vector4() }, aoP: { value: new THREE.Vector4(1, 0, 0, 0) }, aoB: { value: new THREE.Vector4(0, 0, 1, 1) } };
+  const U = { aoWl: { value: 0 }, aoSam: { value: PUSTA }, aoBud: { value: PUSTA }, aoM: { value: new THREE.Matrix4() }, aoW: { value: new THREE.Vector4() }, aoP: { value: new THREE.Vector4(1, 0, 0, 0) }, aoB: { value: new THREE.Vector4(0, 0, 1, 1) } };
 
   /* ---------- shader: aoZ = ile nieba zasłonięte (0-1) ---------- */
   const SILA = { ziemia: .80, samolot: .62, budynek: .72, kokpit: .70, drzewo: .55, sciana: .5 };
@@ -25,20 +25,20 @@
     if (!mat || oplecione.has(mat) || !(mat.isMeshStandardMaterial || mat.isMeshLambertMaterial) || mat === L.materialy.chmury) return; oplecione.add(mat);
     const przed = mat.onBeforeCompile, klucz = mat.customProgramCacheKey.bind(mat), K = KLASY[kl], v = K.gdzie ? 'vec3 aoG' : 'float aoV';
     mat.onBeforeCompile = function (s, r) {
-      przed.call(mat, s, r); Object.assign(s.uniforms, U); if (!wl) return;
+      przed.call(mat, s, r); Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying ${v};${K.atr ? ' attribute float zacienie;' : ''}`)
         .replace('#include <project_vertex>', `#include <project_vertex>\n${K.atr ? 'aoV=zacienie;' : K.wys ? 'aoV=1.-smoothstep(.0,.11,position.y); ' : 'aoG=(modelMatrix*vec4(transformed,1.)).xyz;'}`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying ${v}; ${K.glob || ''}`)
-        .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n{ float aoZ=${K.gdzie ? '0.' : 'aoV'}; ${K.kod || ''} aoZ=1.-${SILA[kl].toFixed(2)}*clamp(aoZ,0.,1.); reflectedLight.indirectDiffuse*=aoZ;\n#ifdef STANDARD\n reflectedLight.indirectSpecular*=aoZ;\n#endif\n }`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying ${v}; uniform float aoWl; ${K.glob || ''}`)
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n{ float aoZ=${K.gdzie ? '0.' : 'aoV'}; ${K.kod || ''} aoZ=1.-${SILA[kl].toFixed(2)}*aoWl*clamp(aoZ,0.,1.); reflectedLight.indirectDiffuse*=aoZ;\n#ifdef STANDARD\n reflectedLight.indirectSpecular*=aoZ;\n#endif\n }`);
     };
-    mat.customProgramCacheKey = () => klucz() + (wl ? '|ao-' + kl : ''); mat.needsUpdate = true;
+    mat.customProgramCacheKey = () => klucz() + '|ao-' + kl; mat.needsUpdate = true;
   }
   const ZIEMIA = ['teren', 'beton', 'asfalt', 'farba'].map(n => L.materialy[n]), SCIANY = ['sciana', 'okna'].map(n => L.materialy[n]);
   function oplecWszystko() {
-    for (const [stary, w] of L.powierzchnie.nowe) { const kl = ZIEMIA.includes(stary) ? 'ziemia' : SCIANY.includes(stary) ? 'sciana' : null; if (kl) for (const x of [stary, w.s, w.sn, w.n]) oplec(x, kl); }
+    for (const [stary, w] of L.powierzchnie.nowe) { const kl = ZIEMIA.includes(stary) ? 'ziemia' : SCIANY.includes(stary) ? 'sciana' : null; if (kl) oplec(w, kl); }
     const galaz = (o, kl) => o?.traverse(x => { if (x.isMesh && !x.material.transparent) oplec(x.material, kl); });
-    galaz(scena.getObjectByName('odrzutowiec: model'), 'samolot'); galaz(scena.getObjectByName('lotnisko: modele'), 'budynek'); galaz(L.kokpit3d?.grupa, 'kokpit');
-    scena.getObjectByName('drzewa: modele')?.children.forEach(o => oplec(o.material, 'drzewo'));
+    galaz(L.znajdz('odrzutowiec: model'), 'samolot'); galaz(L.znajdz('lotnisko: modele'), 'budynek'); galaz(L.kokpit3d?.grupa, 'kokpit');
+    L.znajdz('drzewa: modele')?.children.forEach(o => oplec(o.material, 'drzewo'));
   }
 
   /* ---------- siatki z zaciemnieniem ---------- */
@@ -104,8 +104,8 @@
     if (licznik++ % 20 === 0) oplecWszystko(); if (plamy) plamy.visible = !!g.samolot.gotowy;
   }
   let licznik = 0; const osX = new V3();
-  function przelacz(tak) { wl = tak; oplecWszystko(); for (const m of oplecione) m.needsUpdate = true; podmien(); gra.samolot.gotowy?.odswiez?.(); }
-  L.efekty.warianty.ao = (() => { wl = !wl; });
-  L.ao = { U, SILA, modele, oplecWszystko, get wl() { return wl; } };
+  function przelacz(tak) { wl = tak; U.aoWl.value = tak ? 1 : 0; oplecWszystko(); podmien(); gra.samolot.gotowy?.odswiez?.(); }
+  const siega = k => { const [x, z, w, g] = U.aoB.value.toArray(); return k.max.x > x && k.min.x < x + 1 / w && k.max.z > z && k.min.z < z + 1 / g; };
+  L.ao = { siega, oplecione, U, SILA, modele, oplecWszystko, get wl() { return wl; } };
   L.efekty.dodaj('ao', { wlacz() { przelacz(true); }, wylacz() { przelacz(false); }, klatka });
 })();

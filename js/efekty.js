@@ -9,7 +9,7 @@
    gra = { renderer, scena, kamera, swiat, samolot, stan, potok }, materiały: LOT.materialy */
 (function () {
   const L = globalThis.LOT, $ = id => document.getElementById(id);
-  const lista = [['modele', 'Modele 3D'], ['kokpit', 'Kokpit 3D'], ['szum', 'Szum proceduralny'], ['normalne', 'Normal mapy'], ['zlota', 'Złota godzina'], ['chmury', 'Chmury wolumetryczne'], ['smugi', 'Smugi światła'], ['rozblyski', 'Rozbłyski słońca'], ['roughness', 'Roughness'], ['ao', 'Ambient occlusion'], ['hdri', 'HDRI'], ['cienie', 'Miękkie cienie'], ['odbicia', 'Odbicia planarne'], ['czasteczki', 'Cząsteczki'], ['sss', 'Subsurface scattering'], ['motionblur', 'Motion blur'], ['kolor', 'Color grade']]
+  const lista = [['modele', 'Modele 3D'], ['kokpit', 'Kokpit 3D'], ['szum', 'Szum proceduralny'], ['normalne', 'Normal mapy'], ['zlota', 'Złota godzina'], ['chmury', 'Chmury wolumetryczne'], ['plomien', 'Płomień silników'], ['smugi', 'Smugi światła'], ['rozblyski', 'Rozbłyski słońca'], ['roughness', 'Roughness'], ['ao', 'Ambient occlusion'], ['hdri', 'HDRI'], ['cienie', 'Miękkie cienie'], ['odbicia', 'Odbicia planarne'], ['czasteczki', 'Cząsteczki'], ['sss', 'Subsurface scattering'], ['motionblur', 'Motion blur'], ['kolor', 'Color grade']]
     .map(([id, nazwa]) => ({ id, nazwa, efekt: null, chce: false, dziala: false }));
   const KLUCZ = 'symulator-lotu-efekty';
   let gra = null, przed = false, zapis = {};
@@ -21,58 +21,63 @@
       const ma = !!p.efekt && p.chce && !przed;
       if (ma !== p.dziala) { p.dziala = ma; p.efekt[ma ? 'wlacz' : 'wylacz'](gra); }
     }
+    wybierzKrotkie();
   }
   function rysuj() {
     const gotowe = lista.filter(p => p.efekt);
-    $('efekty-lista').replaceChildren(...lista.map(p => {
+    $('efekty-lista').replaceChildren(...gotowe.map(p => {
       const l = document.createElement('label'), c = document.createElement('input');
-      c.type = 'checkbox'; c.checked = p.chce && !!p.efekt; c.disabled = !p.efekt; c.dataset.efekt = p.id;
-      c.onchange = () => { const ma = c.checked; c.blur(); gdyGotowe(() => uklad(n => n === p.id ? ma && !przed : dziala(n)), () => E.przelacz(p.id, ma)); };
-      l.append(c, p.nazwa); if (!p.efekt) { l.className = 'brak'; const e = document.createElement('em'); e.textContent = 'jeszcze nie ma'; l.append(e); }
+      c.type = 'checkbox'; c.checked = p.chce; c.dataset.efekt = p.id;
+      c.onchange = () => { const ma = c.checked; c.blur(); E.przelacz(p.id, ma); };
+      l.append(c, p.nazwa);
       return l;
     }));
     $('porownaj').disabled = !gotowe.length;
     $('porownaj').textContent = przed ? 'Widzisz: PRZED (B)' : 'Porównaj przed / po (B)';
     $('efekty-info').textContent = !gotowe.length ? 'Tu będą włączniki kolejnych ulepszeń grafiki.' : przed ? 'Wszystkie efekty chwilowo wyłączone.' : 'Przycisk na chwilę wyłącza wszystkie efekty.';
-    napisz();
   }
-  /* PRZYGOTOWANIE PRZEŁĄCZNIKÓW: shadery dla wyłączonych efektów powstają dopiero, gdy gracz otworzy panel (E) albo naciśnie B,
-     więc zwykły lot nic za nie nie płaci. Efekt dopisuje do „warianty” funkcję, która odwraca jego stan w shaderach.
-     Kliknięcia z tego czasu czekają i wykonują się same. */
-  /* „Układ” to stan wszystkich efektów, które zmieniają shadery, np. 110. Raz zbudowany układ przełącza się bez przycięcia. */
-  const gotoweUklady = new Set(), kolejki = new Map(), czekaja = []; let wzory = null, chcePanel = false, tlo = null;
-  const nazwy = () => Object.keys(E.warianty), dziala = n => lista.find(p => p.id === n).dziala, uklad = f => nazwy().map(n => f(n) ? 1 : 0).join('');
-  let popros; const prosba = new Promise(r => { popros = r; }), zacznij = () => { if (!chcePanel) { chcePanel = true; popros(); tlo = [uklad(() => false), ...nazwy().map(k => uklad(n => dziala(n) !== (n === k)))]; } };
-  /* dokad = układ po kliknięciu; gdy jest gotowy albo się nie zmienia, przełącznik działa od razu */
-  function gdyGotowe(dokad, f) { zacznij(); const u = dokad(); if (u === uklad(dziala) || gotoweUklady.has(u)) return f(); czekaja.push([u, f]); napisz(); }
-  function napisz() { if (chcePanel && !E.gotowe) $('efekty-info').textContent = czekaja.length ? 'Przygotowuję przełącznik, zadziała za kilka sekund…' : 'Przygotowuję przełączniki w tle…'; }
-  function zbierzWzory() {
-    const m = new Map(), bierz = (o, luzem) => { if (!o.isMesh || !L.cienie?.oplecione.has(o.material)) return; const k = [o.material.uuid, !!o.isInstancedMesh, o.receiveShadow].join(); if (!m.has(k)) m.set(k, luzem ? o : Object.assign(o.clone(false), { visible: true })); };
-    gra.scena.traverse(o => bierz(o)); L.powierzchnie.warianty().forEach(o => bierz(o, true)); return [...m.values()];
+  /* Każdy efekt siedzi w shaderach razem z tym, co było przed nim, a przełącznik zmienia tylko jedną liczbę (uniform).
+     Dlatego ani otwarcie panelu, ani kliknięcie, ani B niczego nie budują i działają od następnej klatki.
+
+     KRÓTSZE SHADERY: obie wersje naraz kosztują około 1 ms na klatkę. Gdy te efekty są włączone, w pierwszych sekundach gry powstaje
+     w tle druga, krótsza wersja każdego shadera, z przełącznikami wpisanymi na stałe. Obraz jest ten sam. Wyłączenie efektu wraca
+     do wersji z przełącznikami, która czeka gotowa. */
+  const STALE = ['szum', 'normalne', 'cienie', 'roughness', 'ao'], pelne = () => STALE.every(n => lista.find(p => p.id === n).dziala);
+  const krotkie = { tak: false, znane: false, objete: new Set(), zrobione: new Map(), doZmiany: [], kolejka: [], od: 0, licznik: 0 };
+  function objmij(m) {
+    if (krotkie.objete.has(m)) return; krotkie.objete.add(m); const przed = m.onBeforeCompile, klucz = m.customProgramCacheKey;
+    m.onBeforeCompile = function (s, r) {
+      przed.call(m, s, r); if (!krotkie.tak || s.fragmentShader.startsWith('#undef USE_SHADOWMAP')) return;
+      s.vertexShader = '#undef USE_SHADOWMAP\n' + s.vertexShader;
+      s.fragmentShader = '#undef USE_SHADOWMAP\n' + s.fragmentShader.replace('uniform float szW,noW;', 'const float szW=1.,noW=1.;').replace('uniform float mcWl,', 'const float mcWl=1.; uniform float ').replace('uniform float mrWl,', 'const float mrWl=1.; uniform float ').replace('uniform float aoWl;', 'const float aoWl=1.;');
+    };
+    m.customProgramCacheKey = () => klucz.call(m).replace('|krotki', '') + (krotkie.tak ? '|krotki' : '');   /* wersje terenu biorą klucz od terenu, stąd replace */
   }
-  function przygotowuj() {
-    if (!chcePanel) return; const teraz = uklad(dziala);
-    /* najpierw to, na co ktoś czeka */
-    const u = czekaja.length ? czekaja[0][0] : tlo.find(k => k !== teraz && !gotoweUklady.has(k)); E.gotowe = !u; if (!u) { if (!E.napisane) { E.napisane = true; rysuj(); } return; }
-    E.napisane = false; const R = gra.renderer, buduj = o => R.compile(o, gra.kamera, gra.scena), odwroc = () => nazwy().forEach((n, i) => { if (u[i] !== teraz[i]) E.warianty[n](); });
-    if (!kolejki.has(u)) kolejki.set(u, [...(wzory ??= zbierzWzory())]); const q = kolejki.get(u);
-    const t = performance.now(); while (q.length && performance.now() - t < 7) { const o = q.pop(); odwroc(); buduj(o); odwroc(); buduj(o); }
-    if (q.length || !R.info.programs.every(p => p.isReady())) return;
-    gotoweUklady.add(u); gotoweUklady.add(teraz); while (czekaja.length && (czekaja[0][0] === u)) czekaja.shift()[1](); rysuj();
+  /* woła się tuż po narysowaniu sceny, bo shader zależy też od tego, dokąd się rysuje */
+  function budujKrotkie(R, scena, kamera) {
+    const K = krotkie; if (kamera !== gra.kamera || scena.overrideMaterial || document.readyState !== 'complete' || !pelne()) return;
+    if (!K.od) K.od = performance.now(); if (performance.now() - K.od < 400) return;
+    /* w menu i pauzie szybko, na postoju wolniej, w ruchu bardzo wolno; sama zamiana trwa ułamek sekundy, więc za pierwszym razem czeka na menu, pauzę albo postój */
+    const stoi = K.znane || !gra.gramy || gra.stan.predkosc < 1; if (K.tak) { if (stoi && K.doZmiany.length) { K.doZmiany.pop().needsUpdate = true; if (!K.doZmiany.length) K.znane = true; } return; }
+    if (K.licznik++ % (!gra.gramy ? 2 : stoi && !K.znane ? 12 : 45)) return;
+    if (!K.kolejka.length) {
+      scena.traverse(o => { if (!o.isMesh || !L.cienie?.oplecione.has(o.material) || !R.properties.get(o.material).currentProgram) return; const k = [o.material.uuid, !!o.isInstancedMesh, o.receiveShadow].join(); if (!K.zrobione.has(k)) { K.zrobione.set(k, o.material); K.kolejka.push(o); } });
+      if (!K.kolejka.length) { if (stoi && R.info.programs.every(p => p.isReady())) { K.tak = true; K.doZmiany = [...K.objete]; } return; }
+    }
+    const o = K.kolejka.pop(), m = o.material; objmij(m); K.tak = true; m.needsUpdate = true; R.compile(o, kamera, scena); K.tak = false; m.needsUpdate = true; R.compile(o, kamera, scena);
   }
+  function wybierzKrotkie() { const K = krotkie; if (K.tak && !pelne()) { K.tak = false; K.doZmiany = []; for (const m of K.objete) m.needsUpdate = true; } }
   const E = L.efekty = {
-    warianty: {}, gotowe: false, prosba,
-    lista,
+    lista, krotkie,
     dodaj(id, efekt) { const p = lista.find(p => p.id === id); if (!p) throw new Error('Nieznany efekt: ' + id); p.efekt = efekt; p.chce = zapis[id] ?? true; ustal(); rysuj(); },
     przelacz(id, ma) { const p = lista.find(p => p.id === id); p.chce = ma; zapis[id] = ma; try { localStorage.setItem(KLUCZ, JSON.stringify(zapis)); } catch { /* tryb prywatny */ } ustal(); rysuj(); },
-    porownajGdyGotowe() { gdyGotowe(() => uklad(n => przed && lista.find(p => p.id === n).chce), () => E.porownaj()); },
     porownaj() { if (!lista.some(p => p.efekt)) return; przed = !przed; ustal(); rysuj(); },
-    panel() { const t = $('efekty-tresc'); t.hidden = !t.hidden; if (!t.hidden) { zacznij(); napisz(); } $('efekty-tytul').setAttribute('aria-expanded', String(!t.hidden)); },
-    podlacz(g) { gra = g; ustal(); rysuj(); },
-    klatka(dt) { przygotowuj(); for (const p of lista) if (p.dziala && p.efekt.klatka) p.efekt.klatka(gra, dt); },
+    panel() { const t = $('efekty-tresc'); t.hidden = !t.hidden; $('efekty-tytul').setAttribute('aria-expanded', String(!t.hidden)); },
+    podlacz(g) { gra = g; g.scena.onAfterRender = budujKrotkie; ustal(); rysuj(); },
+    klatka(dt) { for (const p of lista) if (p.dziala && p.efekt.klatka) p.efekt.klatka(gra, dt); L.powierzchnie?.teren?.(); },
   };
   $('efekty-tytul').onclick = e => { E.panel(); e.currentTarget.blur(); };
-  $('porownaj').onclick = e => { E.porownajGdyGotowe(); e.currentTarget.blur(); };
+  $('porownaj').onclick = e => { E.porownaj(); e.currentTarget.blur(); };
 
   /* POTOK OBRAZU: bez efektów rysuje wprost na ekran; pierwszy dodany efekt ekranowy włącza EffectComposer */
   L.nowyPotok = function (renderer, scena, kamera) {

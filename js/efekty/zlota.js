@@ -114,7 +114,7 @@ void main(){ o=vec4(exp(-cien(sZ)*${(SIG * .22).toFixed(5)}),exp(-cien(sD)*${(SI
   function zbudujMaterialy() {
     /* 1. odległość terenu (R) i sylwetki samolotu, kokpitu albo dawnych chmur (G) */
     M.teren = new THREE.ShaderMaterial({ vertexShader: 'varying vec3 p; void main(){ p=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }', fragmentShader: 'varying vec3 p; void main(){ gl_FragColor=vec4(distance(p,cameraPosition),0.,0.,1.); }' });
-    M.sylwetka = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, vertexShader: 'void main(){ vec4 q=vec4(position,1.);\n#ifdef USE_INSTANCING\n q=instanceMatrix*q;\n#endif\n gl_Position=projectionMatrix*modelViewMatrix*q; }', fragmentShader: 'void main(){ gl_FragColor=vec4(0.,1.,0.,0.); }' });
+    M.sylwetka = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, vertexShader: '#ifdef CZESCI\nuniform mat4 cz[CZESCI]; attribute float czesc;\n#endif\nvoid main(){ vec4 q=vec4(position,1.);\n#ifdef USE_INSTANCING\n q=instanceMatrix*q;\n#endif\n#ifdef CZESCI\n q=cz[int(czesc+.5)]*q;\n#else\n q=modelViewMatrix*q;\n#endif\n gl_Position=projectionMatrix*q; }', fragmentShader: 'void main(){ gl_FragColor=vec4(0.,1.,0.,0.); }' });
     /* budynki i drzewa (B = 1000 / odległość, więc większe = bliżej): chmura za nimi nie może rysować się przed nimi */
     M.przeszkoda = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, vertexShader: 'varying vec3 p; void main(){ vec4 q=vec4(position,1.);\n#ifdef USE_INSTANCING\n q=instanceMatrix*q;\n#endif\n p=(modelMatrix*q).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }', fragmentShader: 'varying vec3 p; void main(){ gl_FragColor=vec4(0.,0.,1000./distance(p,cameraPosition),0.); }' });
     M.budynek = M.przeszkoda.clone(); M.budynek.fragmentShader = M.przeszkoda.fragmentShader.replace(',0.); }', ',2.); }');   /* A = 2: budynek */
@@ -177,7 +177,6 @@ void main(){ vec3 d=promien(uv0); float s=texture(teren,uv0).r; bool brak=s<1.; 
 void main(){ vec3 d=normalize(k); vec2 u=gl_FragCoord.xy/rozm; vec3 c=tarcza(d,nieboKolor(d)); if(saChmury>.5){ vec4 q=texture2D(chm,u); c=c*q.a+q.rgb; } c+=texture2D(smugiT,u).r*moc*kolSmug; gl_FragColor=vec4(lagodnie(c),1.);
 #include <colorspace_fragment>
  gl_FragColor.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.; }` });
-    M.zaslona = new THREE.ShaderMaterial({ depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { w: { value: null }, zz: { value: 0 } }, vertexShader: 'uniform float zz; varying vec2 u; void main(){ u=position.xy*.5+.5; gl_Position=vec4(position.xy,zz,1.); }', fragmentShader: 'uniform sampler2D w; varying vec2 u; void main(){ gl_FragColor=texture2D(w,u); }' });
     /* rozbłyski: widoczność słońca sprawdza shader wierzchołków w małym obrazie, więc zanikają płynnie */
     M.flara = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { chm: { value: null }, teren: { value: null }, sl2: { value: new THREE.Vector2() }, jest: { value: 0 }, aspekt: { value: 1 }, saChmury: { value: 0 } },
       vertexShader: `uniform sampler2D chm,teren; uniform vec2 sl2; uniform float jest,aspekt,saChmury; attribute vec4 gdzie; attribute vec3 barwa; varying vec2 q; varying vec3 b; varying float typ;
@@ -188,30 +187,29 @@ void main(){ float w=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996, r=.003
 
   /* ---------- obiekty w scenie gry ---------- */
   const niebo = swiat.niebo, nieboStare = niebo.material, nieboKol = niebo.renderOrder;
-  let zaslona = null, flara = null; const scenaT = new THREE.Scene(), scenaS = new THREE.Scene(); scenaT.matrixWorldAutoUpdate = scenaS.matrixWorldAutoUpdate = false;
+  let flara = null; const scenaT = new THREE.Scene(), scenaS = new THREE.Scene(); scenaT.matrixWorldAutoUpdate = scenaS.matrixWorldAutoUpdate = false;
   function zbudujObiekty() {
-    zaslona = new THREE.Mesh(pelny, M.zaslona); zaslona.frustumCulled = false; zaslona.renderOrder = 8; zaslona.visible = false; zaslona.name = 'zaslona powietrza'; scena.add(zaslona);
     /* gdzie: położenie na osi słońce-środek (0 słońce, 2 druga strona), szerokość, wysokość, rodzaj */
     const L1 = [[0, .75, .75, 0, .20, .115, .05], [0, .95, .03, 3, .17, .11, .06], [.55, .055, .055, 1, .035, .028, .012], [.82, .03, .03, 1, .02, .035, .03], [1.25, .10, .10, 1, .030, .016, .008], [1.5, .17, .17, 2, .018, .022, .030], [1.85, .24, .24, 1, .012, .014, .022]];
     const p = [], q = [], b = []; for (const [os, sx, sy, ty, r, gg, bb] of L1) for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(x, y, 0); q.push(os, sx, sy, ty); b.push(r, gg, bb); }
     const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); ge.setAttribute('gdzie', new THREE.Float32BufferAttribute(q, 4)); ge.setAttribute('barwa', new THREE.Float32BufferAttribute(b, 3));
     flara = new THREE.Mesh(ge, M.flara); flara.frustumCulled = false; flara.renderOrder = 100; flara.visible = false; flara.name = 'rozblyski'; scena.add(flara);
-    for (const s of swiat.teren.children) { const k = new THREE.Mesh(s.geometry, M.teren); k.matrixAutoUpdate = false; scenaT.add(k); }
+    { const s = swiat.teren.children[0], k = L.kawalkami(new THREE.Mesh(s.geometry, M.teren), s.userData.kawalki); k.matrixAutoUpdate = false; scenaT.add(k); }
     /* dno pod wodą nie jest rysowane; w obrazie odległości zastępuje je płaska płyta na jego głębokości, żeby woda nie wyszła na niebo */
     { const k = new THREE.Mesh(new THREE.PlaneGeometry(T.BOK, T.BOK).rotateX(-Math.PI / 2).translate(0, -70, 0), M.teren); k.matrixAutoUpdate = false; k.renderOrder = .5; scenaT.add(k); }
   }
   /* sylwetki zasłaniające słońce: duże części samolotu, a z kokpitu jego wnętrze */
   let sylwetki = [], wersjaS = '', paski = null; const przeszkody = new THREE.Group(); przeszkody.matrixAutoUpdate = false; scenaT.add(przeszkody);
   function odswiezSylwetki() {
-    const j = scena.getObjectByName('odrzutowiec: model'), v = [!!j, wl.chmury, !!gra.samolot.gotowy].join(); if (v === wersjaS) return; wersjaS = v; scenaS.clear(); sylwetki = [];
+    const j = L.znajdz('odrzutowiec: model'), v = [!!j, wl.chmury, !!gra.samolot.gotowy].join(); if (v === wersjaS) return; wersjaS = v; scenaS.clear(); sylwetki = [];
     const dodaj = (o, kto) => { const k = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, M.sylwetka, o.count) : new THREE.Mesh(o.geometry, M.sylwetka); if (o.isInstancedMesh) { k.instanceMatrix = o.instanceMatrix; k.frustumCulled = false; } k.matrixAutoUpdate = false; k.matrixWorldAutoUpdate = false; scenaS.add(k); sylwetki.push({ o, k, kto }); };
     /* przeszkody dla chmur: budynki w całości, drzewa jako wąskie skrzyżowane paski (obraz odległości i tak jest mały) */
-    przeszkody.clear(); const lot = scena.getObjectByName('lotnisko: modele'), jest = !!gra.samolot.gotowy, zam = swiat.lotnisko.userData.zamienne;
+    przeszkody.clear(); const lot = L.znajdz('lotnisko: modele'), jest = !!gra.samolot.gotowy, zam = swiat.lotnisko.userData.zamienne;
     const bud = []; if (lot && jest) lot.traverse(o => { if (o.isMesh) bud.push(o); }); swiat.lotnisko.traverse(o => { if (o.isMesh && o.castShadow && !(jest && zam.includes(o))) bud.push(o); });
-    for (const o of bud) { o.updateWorldMatrix(true, false); const k = new THREE.Mesh(o.geometry, M.budynek); k.matrixAutoUpdate = k.matrixWorldAutoUpdate = false; k.matrixWorld.copy(o.matrixWorld); k.renderOrder = 1; przeszkody.add(k); }
+    for (const o of bud) { o.updateWorldMatrix(true, false); const k = new THREE.Mesh(o.userData.zew || o.geometry, M.budynek); k.matrixAutoUpdate = k.matrixWorldAutoUpdate = false; k.matrixWorld.copy(o.matrixWorld); k.renderOrder = 1; przeszkody.add(k); }
     if (!paski) { paski = new THREE.InstancedMesh(THREE.mergeGeometries([0, Math.PI / 2].map(a => new THREE.PlaneGeometry(.15, .88).translate(0, .44, 0).rotateY(a))), M.przeszkoda, T.drzewa.length); T.drzewa.forEach((d, i) => paski.setMatrixAt(i, new M4().makeScale(d.w, d.w, d.w).setPosition(d.x, d.y - .3, d.z))); paski.frustumCulled = false; paski.matrixAutoUpdate = false; paski.renderOrder = 1; }
     przeszkody.add(paski);
-    if (j) j.traverse(o => { if (!o.isMesh || o.material.transparent || o.material.isMeshBasicMaterial) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(new V3()).x > 1.1) dodaj(o, 'model'); });
+    if (j) { const l = []; j.traverse(o => { if (!o.isMesh || o.material.transparent || !o.material.isMeshStandardMaterial) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(new V3()).x > 1.1) l.push({ o, g: o.userData.zew || o.geometry }); }); const k = L.razem(l, M.sylwetka, true); k.matrixAutoUpdate = k.matrixWorldAutoUpdate = false; scenaS.add(k); sylwetki.push({ o: j, k, kto: 'model' }); }
     gra.samolot.bryly.traverse(o => { if (o.isMesh && !o.material.transparent && o.geometry.attributes.position.count > 20) dodaj(o, 'bryly'); });
     const k3 = L.kokpit3d?.grupa; if (k3) dodaj(k3.children.find(o => o.isMesh), 'kokpit'); if (!wl.chmury) dodaj(swiat.chmury, 'chmury');
   }
@@ -256,9 +254,28 @@ void main(){ float w=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996, r=.003
     { const u = M.warstwa.uniforms; u.przedT.value = przedT; u.teren.value = cele.teren.texture; u.smugiT.value = smT; u.saChmury.value = wl.chmury ? 1 : 0; u.moc.value = moc; u.kolSmug.value.fromArray(kol); u.odKam.value = gg.kokpit ? 12 : 40; if (wl.zlota || wl.chmury || moc > .003) rysuj(M.warstwa, cele.warstwa); }
     { const u = M.niebo.uniforms; u.chm.value = calosc; u.smugiT.value = smT; u.saChmury.value = wl.chmury ? 1 : 0; u.moc.value = moc; u.kolSmug.value.fromArray(kol); u.rozm.value.copy(rozm); }
     R.setRenderTarget(stCel); R.autoClear = stAuto; R.setClearColor(stKol, stAlfa); R.shadowMap.autoUpdate = stCien;
-    /* „zasłona” działa na wszystko dalej niż własny samolot (z kokpitu: dalej niż skrzydła) */
-    zaslona.visible = wl.zlota || wl.chmury || moc > .003; M.zaslona.uniforms.w.value = cele.warstwa.texture; const od = gg.kokpit ? 12 : 40, n = kamera.near, f = kamera.far; M.zaslona.uniforms.zz.value = (f + n) / (f - n) - 2 * f * n / ((f - n) * od);
+    /* mgiełka działa na wszystko dalej niż własny samolot (z kokpitu: dalej niż skrzydła) */
+    if (nrMgly++ % 20 === 0) oplecWszystko();
+    const od = gg.kokpit ? 12 : 40, n = kamera.near, f = kamera.far; mgla.mgT.value = cele.warstwa.texture; mgla.mgP.value.set(1 / rozm.x, 1 / rozm.y, wl.zlota || wl.chmury || moc > .003 ? ((f + n) / (f - n) - 2 * f * n / ((f - n) * od)) * .5 + .5 : 2);
     flara.visible = wl.rozblyski && jest > .5; if (flara.visible) { const u = M.flara.uniforms; u.chm.value = calosc; u.teren.value = cele.teren.texture; u.sl2.value.set(sx, sy); u.jest.value = wl.zlota ? 1 : .75; u.aspekt.value = kamera.aspect; u.saChmury.value = wl.chmury ? 1 : 0; }
+  }
+
+  /* ---------- mgiełka w materiałach świata ----------
+     Dawniej na końcu cały ekran był przeliczany jeszcze raz. Teraz każda powierzchnia od razu dokłada na siebie to samo (obraz „warstwa”):
+     wynik ten sam, jeden przebieg mniej. Własny samolot, szyby i niebo mgiełki nie dostają, tak jak przedtem. */
+  const mgla = { mgT: { value: PUSTE }, mgP: { value: new V3(0, 0, 2) } }, zMgla = new Set(); let nrMgly = 0;
+  function oplec(mat) {
+    if (zMgla.has(mat) || mat.transparent || !mat.colorWrite || !(mat.isMeshStandardMaterial || mat.isMeshLambertMaterial || mat.isMeshBasicMaterial)) return; zMgla.add(mat);
+    const przed = mat.onBeforeCompile, klucz = mat.customProgramCacheKey.bind(mat);
+    mat.onBeforeCompile = function (s, r) {
+      przed.call(mat, s, r); Object.assign(s.uniforms, mgla);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform sampler2D mgT; uniform vec3 mgP;\n#include <common>').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n if(gl_FragCoord.z>mgP.z){ vec4 q=texture2D(mgT,gl_FragCoord.xy*mgP.xy); gl_FragColor.rgb=clamp(gl_FragColor.rgb,0.,1.)*q.a+q.rgb; }');
+    };
+    mat.customProgramCacheKey = () => klucz() + '|mgla'; mat.needsUpdate = true;
+  }
+  function oplecWszystko() {
+    for (const x of L.powierzchnie?.nowe.values() || []) oplec(x);
+    const idz = o => { if (o === gra.samolot.obiekt) return; if (o.isMesh) oplec(o.material); o.children.forEach(idz); }; idz(scena);
   }
 
   /* ---------- włączanie ---------- */
@@ -268,7 +285,7 @@ void main(){ float w=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996, r=.003
     if (tak) przygotuj(); wl[co] = tak; const cos = Object.values(wl).some(Boolean);
     if (co === 'zlota') { ustawSwiatlo(tak); pierwsza = true; gra.samolot.bezSzyby = tak; }
     if (co === 'chmury') { swiat.chmury.visible = !tak; pierwsza = true; }
-    if (cos) { niebo.material = M.niebo; niebo.renderOrder = 9; } else { niebo.material = nieboStare; niebo.renderOrder = nieboKol; if (zaslona) zaslona.visible = flara.visible = false; }
+    if (cos) { niebo.material = M.niebo; niebo.renderOrder = 9; } else { niebo.material = nieboStare; niebo.renderOrder = nieboKol; if (flara) flara.visible = false; mgla.mgP.value.z = 2; }
   }
   /* cztery przełączniki, jedno liczenie: robi je pierwszy włączony */
   const NAZWY = ['zlota', 'chmury', 'smugi', 'rozblyski'];
@@ -279,7 +296,7 @@ void main(){ float w=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996, r=.003
       if (!wl.chmury || !cienCPU) return 1; const S = U.slonce.value, t = Math.max(0, BAZA - y) / S.y, u = ((x + S.x * t - U.wiatr.value.x) / BOK * 512 - .5), v = ((z + S.z * t - U.wiatr.value.y) / BOK * 512 - .5), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
       const c = (p, q) => cienCPU[(((q % 512) + 512) % 512 * 512 + ((p % 512) + 512) % 512) * 4 + (wl.zlota ? 0 : 1)] / 255, k = (c(i, j) * (1 - a) + c(i + 1, j) * a) * (1 - b) + (c(i, j + 1) * (1 - a) + c(i + 1, j + 1) * a) * b; const sl = wl.zlota ? T.gladko(.04, .62, k) : T.gladko(.02, .75, k); return sl + (1 - sl) * T.gladko(BAZA - 200, BAZA + 700, y);
     },
-    get jakosc() { return jakosc; }, JAKOSC, wl, U, M, cele,
+    oplecWszystko, oplecione: zMgla, get jakosc() { return jakosc; }, JAKOSC, wl, U, M, cele,
     ustawJakosc(j) { if (!JAKOSC[j]) return; jakosc = j; try { localStorage.setItem(KLUCZ, j); } catch { /* tryb prywatny */ } const s = document.getElementById('jakosc-chmur'); if (s) s.value = j; },
   };
   const wybor = document.getElementById('jakosc-chmur'); if (wybor) { wybor.value = jakosc; wybor.onchange = () => { L.chmury.ustawJakosc(wybor.value); wybor.blur(); }; }

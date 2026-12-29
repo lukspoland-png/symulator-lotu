@@ -25,11 +25,52 @@
     return g.setAttribute('color', new THREE.BufferAttribute(t, 3));
   }
 
+  /* Wiele kawałków jednej siatki narysowanych jednym poleceniem: tylko te w kadrze, od najbliższego, żeby stoki
+     zasłonięte przez inne nie były liczone; ktore(k) może część pominąć. kawalki = [{ start, ile, min, max }], start i ile w numerach trójkątów (indeksach). */
+  const plaszczyzny = new THREE.Frustum(), PV = new THREE.Matrix4(), pudlo = new THREE.Box3();
+  L.kawalkami = function (siatka, kawalki, ktore) {
+    const widac = kawalki.map(k => ({ k, start: k.start, ile: k.ile, min: k.min, max: k.max, d: 0 })), lista = [], starty = new Int32Array(kawalki.length), ile = new Int32Array(kawalki.length); let reszta = 0, ext;
+    siatka.frustumCulled = false;
+    siatka.onBeforeRender = (R, sc, kam, g) => {
+      const p = kam.matrixWorld.elements; plaszczyzny.setFromProjectionMatrix(PV.multiplyMatrices(kam.projectionMatrix, kam.matrixWorldInverse)); lista.length = 0;
+      const nr = R.info.render.frame;
+      /* to, czy kawałek jest w kadrze, liczy się raz na obraz, choć siatek z tych samych kawałków jest kilka */
+      for (const k of widac) { const w = k.k; if (w.obraz !== nr) { w.obraz = nr; pudlo.min = k.min; pudlo.max = k.max; w.widac = plaszczyzny.intersectsBox(pudlo); } if (w.widac && (!ktore || ktore(w, kam.position))) { k.d = ((k.min.x + k.max.x) / 2 - p[12]) ** 2 + ((k.min.z + k.max.z) / 2 - p[14]) ** 2; lista.push(k); } }
+      lista.sort((a, b) => a.d - b.d); g.setDrawRange(lista.length ? lista[0].start : 0, lista.length ? lista[0].ile : 0); reszta = Math.max(0, lista.length - 1);
+      for (let i = 0; i < reszta; i++) { starty[i] = lista[i + 1].start * 4; ile[i] = lista[i + 1].ile; }
+    };
+    /* pierwszy kawałek narysowało Three.js; program, wartości i siatka są jeszcze podpięte, więc reszta idzie jednym poleceniem */
+    siatka.onAfterRender = R => {
+      if (!reszta) return; const gl = R.getContext(); ext ??= gl.getExtension('WEBGL_multi_draw');
+      if (ext) ext.multiDrawElementsWEBGL(gl.TRIANGLES, ile, 0, gl.UNSIGNED_INT, starty, 0, reszta); else for (let i = 0; i < reszta; i++) gl.drawElements(gl.TRIANGLES, ile[i], gl.UNSIGNED_INT, starty[i]);
+    };
+    return siatka;
+  };
+
+  /* Wiele ruchomych części w jednej siatce, do przebiegów bez koloru (głębia, cień, sylwetka): jedno polecenie zamiast kilkudziesięciu.
+     lista = [{ o, g }]: część i jej geometria; material dostaje cz[numer części] = położenie części (w układzie kamery, gdy widok). */
+  L.razem = function (lista, material, widok) {
+    const czesci = [], numer = new Map(), poz = [], nr = [], ind = [];
+    for (const { o, g } of lista) {
+      if (!numer.has(o.parent)) { numer.set(o.parent, czesci.length); czesci.push(o); }
+      const p = g.attributes.position, i = g.index, od = poz.length / 3, n = numer.get(o.parent);
+      for (let k = 0; k < p.count; k++) { poz.push(p.getX(k), p.getY(k), p.getZ(k)); nr.push(n); }
+      for (let k = 0, ile = i ? i.count : p.count; k < ile; k++) ind.push(od + (i ? i.getX(k) : k));
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(poz, 3)); g.setAttribute('czesc', new THREE.Float32BufferAttribute(nr, 1)); g.setIndex(ind);
+    const mt = material.clone(), cz = czesci.map(() => new THREE.Matrix4()); mt.uniforms = { ...material.uniforms, cz: { value: cz } }; mt.defines = { ...material.defines, CZESCI: czesci.length };
+    const s = new THREE.Mesh(g, mt); s.frustumCulled = false;
+    s.onBeforeRender = (R, sc, kam) => { czesci.forEach((o, i) => widok ? cz[i].multiplyMatrices(kam.matrixWorldInverse, o.matrixWorld) : cz[i].copy(o.matrixWorld)); mt.uniformsNeedUpdate = true; };
+    return s;
+  };
+  /* części modeli dochodzą do sceny raz, więc raz znalezionej nie trzeba szukać w każdej klatce */
+  const znalezione = {}; L.znajdz = n => znalezione[n] ??= L.gra.scena.getObjectByName(n);
+
   function zbudujTeren() {
     const grupa = new THREE.Group(); grupa.name = 'teren';
     const { N, SEG, KROK, BOK, wys } = T, w = (i, j) => wys[Math.min(N - 1, Math.max(0, j)) * N + Math.min(N - 1, Math.max(0, i))];
-    /* kawałki po 3 km (mniej terenu poza kadrem) i bez trójkątów, które w całości leżą pod wodą: obraz jest ten sam, karta ma mniej pracy */
-    const CZ = 24, c = new THREE.Color(), trawa = new THREE.Color(0x6f8a45), laka = new THREE.Color(0x93995a), las = new THREE.Color(0x3f5d33), skala = new THREE.Color(0x77716a), snieg = new THREE.Color(0xf2f5f8), piach = new THREE.Color(0xb9aa7c);
+    /* kawałki po 1,5 km (mniej terenu poza kadrem) i bez trójkątów, które w całości leżą pod wodą: obraz jest ten sam, karta ma mniej pracy */
+    const CZ = 12, c = new THREE.Color(), trawa = new THREE.Color(0x6f8a45), laka = new THREE.Color(0x93995a), las = new THREE.Color(0x3f5d33), skala = new THREE.Color(0x77716a), snieg = new THREE.Color(0xf2f5f8), piach = new THREE.Color(0xb9aa7c), czesci = [], kawalki = [];
     for (let cj = 0; cj < SEG; cj += CZ) for (let ci = 0; ci < SEG; ci += CZ) {
       const n = CZ + 1, poz = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), kol = new Float32Array(n * n * 3), ind = [];
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -50,8 +91,12 @@
       if (!ind.length) continue;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(poz, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(kol, 3)); g.setIndex(ind);
-      const s = new THREE.Mesh(g, m.teren); s.receiveShadow = true; grupa.add(s);
+      g.computeBoundingBox();
+      /* płaski = na pewno sama trawa i las: bez stromizn, bez plaży i poniżej skał */
+      let plaski = g.boundingBox.min.y >= -1 && g.boundingBox.max.y <= 330; for (let k = 1; k < nor.length; k += 3) if (nor[k] < .9651) plaski = false;
+      kawalki.push({ plaski, start: kawalki.length ? kawalki.at(-1).start + kawalki.at(-1).ile : 0, ile: ind.length, min: g.boundingBox.min, max: g.boundingBox.max }); czesci.push(g);
     }
+    const s = new THREE.Mesh(THREE.mergeGeometries(czesci), m.teren); s.receiveShadow = true; s.userData.kawalki = kawalki; grupa.add(L.kawalkami(s, kawalki));
     return grupa;
   }
 

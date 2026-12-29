@@ -72,7 +72,7 @@
         ruchome.wysokoscP.rotation.x = -s.ster.x * .3; ruchome.wysokoscL.rotation.x = -s.ster.x * .3;
         kier.rotation.y = s.ster.y * .4;
         for (const g of golenie) { g.rotation.x = g.userData.zwin * (1 - s.podwozie) * 1.55; g.visible = s.podwozie > .02; }
-        const f = Math.max(0, (s.silnik - .75) / .25); plomien.visible = f > .02; plomien.scale.set(1, 1, .4 + f * (.75 + .15 * Math.random()));
+        const f = Math.max(0, (s.silnik - .75) / .25); plomien.visible = f > .02 && !L.plomien?.wl; plomien.scale.set(1, 1, .4 + f * (.75 + .15 * Math.random()));
       },
     };
   };

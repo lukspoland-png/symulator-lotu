@@ -37,7 +37,7 @@
   /* próbka szumu: okres w metrach i kąt */
   const pr = (okres, kat, p = 'P.xz') => `texture2D(szumT,${obrot(kat)}*(${p})/${okres.toFixed(2)})`;
   const prG = (okres, kat) => { const M = `${obrot(kat)}*`, o = okres.toFixed(2); return `textureGrad(szumT,${M}P.xz/${o},${M}px/${o},${M}pz/${o})`; };
-  const WSPOLNE = `uniform sampler2D szumT; varying vec3 P; varying vec3 Nn;
+  const WSPOLNE = `uniform float szW,noW; uniform sampler2D szumT; varying vec3 P; varying vec3 Nn;
 float los2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 /* skala znika między odległościami a i b, zanim jej okres zmaleje na ekranie do widocznej kratki */
 float dyst;
@@ -59,10 +59,10 @@ float bliskosc(float a,float b){ return 1.-smoothstep(a,b,dyst); }
   /* próbka normalnych pod tym samym kątem i z tym samym okresem co szum; wynik w osiach świata x, z */
   const prN = (okres, kat, waga) => { const M = obrot(kat), o = okres.toFixed(2); return `{ vec4 q=textureGrad(normT,${M}*P.xz/${o},${M}*px/${o},${M}*pz/${o})*2.0078740-1.; pochyl.xz+=(${waga})*${M}; }`; };
   /* ślady opon w strefach przyziemienia: dwa pasma kół, smugi wzdłuż pasa */
-  const GUMA = `float guma(vec4 dr){
- float z=abs(P.z), strefa=smoothstep(1330.,1180.,z)*smoothstep(560.,960.,z);
+  const GUMA = `float guma(vec4 dr,vec2 px,vec2 pz){
+ float z=abs(P.z), strefa=smoothstep(1330.,1180.,z)*smoothstep(560.,960.,z); if(strefa<=0.||P.x>24.||P.x<-24.) return 0.;
  float x=abs(P.x), sl=exp(-pow((x-3.6)/2.1,2.))+.35*exp(-pow(x/7.5,2.));
- float s1=texture2D(szumT,vec2(P.x/9.7,P.z/410.)).r, s2=texture2D(szumT,vec2(P.x/2.9+.37,P.z/173.)).g;
+ vec2 m1=1./vec2(9.7,410.), m2=1./vec2(2.9,173.); float s1=textureGrad(szumT,P.xz*m1,px*m1,pz*m1).r, s2=textureGrad(szumT,P.xz*m2+vec2(.37,0.),px*m2,pz*m2).g;
  return clamp(strefa*sl*smoothstep(.22,.78,s1*.5+s2*.5+(dr.r-.5)*.25)*1.25,0.,1.)*step(x,24.);
 }
 `;
@@ -123,8 +123,8 @@ float bliskosc(float a,float b){ return 1.-smoothstep(a,b,dyst); }
  }` },
 
     asfalt: { przed: GUMA, kod: `
- vec4 a=${pr(610, 23)}, b=${pr(67, 71)}, c=${pr(9.1, 37)}, d=${pr(1.37, 12)};
- b=zgas(b,900.,2500.); c=zgas(c,60.,220.); d=zgas(d,9.,32.);
+ vec4 a=${pr(610, 23)}, b=${pr(67, 71)}, c=vec4(.5), d=vec4(.5);
+ vec2 px=dFdx(P.xz), pz=dFdy(P.xz); b=zgas(b,900.,2500.); if(dyst<220.){ c=zgas(${prG(9.1, 37)},60.,220.); if(dyst<32.) d=zgas(${prG(1.37, 12)},9.,32.); }
  vec3 k=diffuseColor.rgb;
  bool pas=abs(P.x)<27.; vec2 uk=pas?P.xz:(abs(abs(P.z)-1300.)<12.&&P.x<148.?P.zx:P.xz-vec2(160.,0.));
  /* pasy układania i prostokątne łaty */
@@ -140,14 +140,14 @@ float bliskosc(float a,float b){ return 1.-smoothstep(a,b,dyst); }
  k*=1.+(a.g-.5)*.30+(b.g-.5)*.36+(c.r-.5)*.26+(d.b-.5)*.55+(d.r-.5)*.22;
  k*=1.-.35*smoothstep(.76,.86,c.a)*smoothstep(.5,.68,b.a);
  k*=1.-.35*smoothstep(.72,.9,b.r*.45+c.g*.55);
- if(pas) k=mix(k,${kol(0x17181a)},guma(b)*.80);
+ float gu=pas?guma(b,px,pz):0.; k=mix(k,${kol(0x17181a)},gu*.80);
  diffuseColor.rgb=max(k,0.);
 #ifdef MROUGH
- { float ol=smoothstep(.72,.9,b.r*.45+c.g*.55), mok=smoothstep(.665,.79,a.g*.34+b.a*.40+c.r*.26); mrS=.92+(c.r-.5)*.10+(d.r-.5)*.08-lata*.07; mrS=mix(mrS,.46,ol*.8); if(pas) mrS=mix(mrS,.62,min(1.,guma(b)*1.2)); mrS=mix(mrS,.30,mok); mrMokro=mok; }
+ { float ol=smoothstep(.72,.9,b.r*.45+c.g*.55), mok=smoothstep(.665,.79,a.g*.34+b.a*.40+c.r*.26); mrS=.92+(c.r-.5)*.10+(d.r-.5)*.08-lata*.07; mrS=mix(mrS,.46,ol*.8); mrS=mix(mrS,.62,min(1.,gu*1.2)); mrS=mix(mrS,.30,mok); mrMokro=mok; }
 #endif
 `, norm: `
  if(dyst<140.){
-  vec2 px=dFdx(P.xz), pz=dFdy(P.xz); float f=bliskosc(35.,140.), kr=clamp((c.a-.76)*10.,0.,1.), rysa=kr*(1.-kr)*6.*smoothstep(.5,.68,b.a);
+  float f=bliskosc(35.,140.), kr=clamp((c.a-.76)*10.,0.,1.), rysa=kr*(1.-kr)*6.*smoothstep(.5,.68,b.a);
   /* spękania dokładnie tam, gdzie rysuje je szum */
   ${prN(9.1, 37, 'f*(q.xy*.10-q.zw*rysa*1.1)')}
   if(dyst<32.){ f=bliskosc(9.,32.); ${prN(1.37, 12, 'f*q.xy*.62')} }
@@ -158,20 +158,20 @@ float bliskosc(float a,float b){ return 1.-smoothstep(a,b,dyst); }
  }` },
 
     farba: { przed: GUMA, kod: `
- vec4 b=${pr(41, 71)}, c=${pr(5.3, 37)}, d=${pr(1.37, 12)};
- c=zgas(c,60.,220.); d=zgas(d,9.,32.);
+ vec4 b=${pr(41, 71)}, c=vec4(.5), d=vec4(.5); vec2 px=dFdx(P.xz), pz=dFdy(P.xz);
+ if(dyst<220.){ c=zgas(${prG(5.3, 37)},60.,220.); if(dyst<32.) d=zgas(${prG(1.37, 12)},9.,32.); }
  vec3 k=mix(diffuseColor.rgb,${kol(0xc9c5b4)},smoothstep(.3,.8,b.r))*(1.+(b.g-.5)*.18+(c.g-.5)*.16+(d.r-.5)*.12);
  /* starte miejsca odsłaniają asfalt, ale znak zostaje czytelny */
  float st=.70*smoothstep(.60,.74,c.r*.40+d.b*.22+d.r*.16+b.a*.26);
  k=mix(k,${kol(0x4a4c4d)},st);
- if(abs(P.x)<27.) k=mix(k,${kol(0x2a2b2c)},guma(b)*.62);
+ if(abs(P.x)<27.) k=mix(k,${kol(0x2a2b2c)},guma(b,px,pz)*.62);
  diffuseColor.rgb=max(k,0.);
 #ifdef MROUGH
  mrS=mix(.54+(c.r-.5)*.16+(d.r-.5)*.10,.90,st);
 #endif
 `, uv: 1, norm: `
  if(dyst<60.){
-  vec2 px=dFdx(P.xz), pz=dFdy(P.xz); float f=bliskosc(9.,32.);
+  float f=bliskosc(9.,32.);
   if(dyst<32.) ${prN(1.37, 12, 'f*q.xy*(.34+.28*st)')}
   /* grubość farby: ścięta krawędź 2 cm dookoła znaku, znika tam, gdzie farba jest starta */
   vec2 bok=(abs(px)+abs(pz))/max(abs(dFdx(uvF))+abs(dFdy(uvF)),vec2(1e-6)), od=min(uvF,1.-uvF)*bok, piks=max(abs(px)+abs(pz),vec2(.0001));
@@ -180,8 +180,8 @@ float bliskosc(float a,float b){ return 1.-smoothstep(a,b,dyst); }
  }` },
 
     beton: { kod: `
- vec4 a=${pr(530, 29)}, b=${pr(59, 67)}, c=${pr(8.3, 41)}, d=${pr(1.21, 13)};
- b=zgas(b,900.,2500.); c=zgas(c,60.,220.); d=zgas(d,8.,30.);
+ vec4 a=${pr(530, 29)}, b=${pr(59, 67)}, c=vec4(.5), d=vec4(.5); vec2 px=dFdx(P.xz), pz=dFdy(P.xz);
+ b=zgas(b,900.,2500.); if(dyst<220.){ c=zgas(${prG(8.3, 41)},60.,220.); if(dyst<30.) d=zgas(${prG(1.21, 13)},8.,30.); }
  vec3 k=diffuseColor.rgb; vec2 u=P.xz-vec2(169.,-340.), pl=floor(u/7.5);
  float t=los2(pl+3.), t2=los2(pl+41.), rowno=pole(u.x,7.5)*pole(u.y,7.5);
  k*=1.+rowno*((t-.5)*.20+step(.95,t2)*.16-step(t2,.04)*.14);
@@ -197,7 +197,7 @@ float bliskosc(float a,float b){ return 1.-smoothstep(a,b,dyst); }
 #endif
 `, norm: `
  if(dyst<220.){
-  vec2 px=dFdx(P.xz), pz=dFdy(P.xz); float f=bliskosc(60.,220.), kr=clamp((c.a-.78)*10.,0.,1.), rysa=kr*(1.-kr)*6.*smoothstep(.55,.7,b.r);
+  float f=bliskosc(60.,220.), kr=clamp((c.a-.78)*10.,0.,1.), rysa=kr*(1.-kr)*6.*smoothstep(.55,.7,b.r);
   /* każda płyta leży minimalnie inaczej, szpary są wgłębione */
   pochyl.xz+=f*((vec2(t,t2)-.5)*.05*rowno+vec2(rowek(u.x,7.5,.06),rowek(u.y,7.5,.06))*.6);
   if(dyst<90.){ f=bliskosc(25.,90.); ${prN(8.3, 41, 'f*(q.xy*.10-q.zw*rysa*.9)')} }
@@ -205,8 +205,8 @@ float bliskosc(float a,float b){ return 1.-smoothstep(a,b,dyst); }
  }` },
 
     woda: { kod: `
- vec4 a=${pr(9100, 21)}, b=${pr(1370, 66)}, c=${pr(143, 35)}, d=${pr(17.9, 77)};
- c=zgas(c,1200.,4500.); d=zgas(d,120.,420.);
+ vec4 a=${pr(9100, 21)}, b=${pr(1370, 66)}, c=${pr(143, 35)}, d=vec4(.5); vec2 px=dFdx(P.xz), pz=dFdy(P.xz);
+ c=zgas(c,1200.,4500.); if(dyst<420.) d=zgas(${prG(17.9, 77)},120.,420.);
  vec3 k=mix(diffuseColor.rgb*vec3(.78,.86,.92),diffuseColor.rgb*vec3(1.12,1.20,1.12),smoothstep(.25,.75,a.r*.55+b.r*.45));
  k*=1.+(b.g-.5)*.20+(c.r-.5)*.16+(d.r-.5)*.14; diffuseColor.rgb=max(k,0.);
 #ifdef MROUGH
@@ -215,7 +215,7 @@ float bliskosc(float a,float b){ return 1.-smoothstep(a,b,dyst); }
 `, norm: `
  /* dwie warstwy drobnych fal płynące w różne strony: kilka metrów i kilkadziesiąt centymetrów */
  if(dyst<900.){
-  vec2 px=dFdx(P.xz), pz=dFdy(P.xz); float f=bliskosc(200.,900.);
+  float f=bliskosc(200.,900.);
   ${prN(31, 52, 'f*q.xy*.26').replace('*P.xz/', '*(P.xz+czas*vec2(1.1,.5))/')}
   if(dyst<160.){ f=bliskosc(40.,160.); ${prN(6.7, 14, 'f*q.xy*.30').replace('*P.xz/', '*(P.xz-czas*vec2(.35,.6))/')} }
  }` },
@@ -255,15 +255,16 @@ float bliskosc(float a,float b){ return 1.-smoothstep(a,b,dyst); }
 ` },
   };
 
-  /* tryb: s = sam szum, sn = szum i normalne, n = same normalne (kolor zostaje dawny) */
-  function material(nazwa, tryb) {
-    const S = SHADERY[nazwa], n = m[nazwa].clone(), N = tryb !== 's' && S.norm, uv = N && S.uv; n.name = 'szum: ' + nazwa + (tryb === 's' ? '' : ' ' + tryb);
+  /* szW i noW: czy działa szum i czy działają normal mapy. Gdy szum jest wyłączony, wraca dawny kolor, a gdy oba, powierzchnia wygląda jak bez efektów */
+  const WAGI = { szW: { value: 0 }, noW: { value: 0 } };
+  function material(nazwa) {
+    const S = SHADERY[nazwa], n = m[nazwa].clone(), N = S.norm, uv = N && S.uv; n.name = 'szum: ' + nazwa;
     n.onBeforeCompile = s => {
-      s.uniforms.szumT = { value: tex }; if (N) { s.uniforms.normT = P.normT; s.uniforms.czas = P.czas; }
+      s.uniforms.szumT = { value: tex }; Object.assign(s.uniforms, WAGI); if (N) { s.uniforms.normT = P.normT; s.uniforms.czas = P.czas; }
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 P; varying vec3 Nn;${S.atrybut ? ' uniform sampler2D szumT; attribute vec2 lasLaka; varying vec2 vLas; varying vec4 vDuze;' : ''}${uv ? ' varying vec2 uvF;' : ''}`)
         .replace('#include <project_vertex>', `#include <project_vertex>\n P=(modelMatrix*vec4(transformed,1.)).xyz; Nn=normal;${S.atrybut ? ` vLas=lasLaka; vDuze=textureLod(szumT,${obrot(17)}*P.xz/7300.,2.5);` : ''}${uv ? ' uvF=uv;' : ''}`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WSPOLNE + (S.przed || '') + (N ? NORM : '') + (uv ? 'varying vec2 uvF;\n' : ''))
-        .replace('#include <color_fragment>', `#include <color_fragment>\n{ dyst=distance(cameraPosition,P);${N ? ' pochyl=vec3(0.); vec3 dawny=diffuseColor.rgb;' : ''}${S.kod}${N ? S.norm : ''}${N && tryb === 'n' ? ' diffuseColor.rgb=dawny;' : ''}\n}`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#define LK_BEZMETALU\n' + (nazwa === 'teren' ? '#define LK_MAT\n' : '') + '#include <common>\n' + WSPOLNE + (S.przed || '') + (N ? NORM : '') + (uv ? 'varying vec2 uvF;\n' : ''))
+        .replace('#include <color_fragment>', `#include <color_fragment>\n${N ? 'pochyl=vec3(0.); ' : ''}if(${N ? 'szW+noW' : 'szW'}>.5){ dyst=distance(cameraPosition,P); vec3 dawny=diffuseColor.rgb;${S.kod}${N ? `if(noW>.5){${S.norm}\n}` : ''} if(szW<.5) diffuseColor.rgb=dawny;\n}`);
       if (N) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
  /* kierunek słońca z oświetlenia sceny. Na stoku odwróconym od słońca i przy słońcu tuż nad horyzontem garby słabną,
     inaczej każdy łapałby ostre światło, choć zasłaniają go sąsiednie */
@@ -271,11 +272,11 @@ float bliskosc(float a,float b){ return 1.-smoothstep(a,b,dyst); }
  pochyl*=mix(.15,1.,smoothstep(0.,.45,dot(normal,directionalLights[0].direction)));
  #endif
  #ifdef MROUGH
- pochyl*=1.-.85*mrMokro; /* w mokrym zagłębieniu woda wyrównuje ziarno */
+ pochyl*=1.-.85*mrMokro*mrWl; /* w mokrym zagłębieniu woda wyrównuje ziarno */
  #endif
  normal=normalize(normal-mat3(viewMatrix)*pochyl);`);
     };
-    n.customProgramCacheKey = () => 'szum-' + nazwa + '-' + tryb; return n;
+    n.customProgramCacheKey = () => 'szum-' + nazwa; return n;
   }
 
   /* te same mapy lasu i łąk, z których powstały stare kolory wierzchołków; brzegi poszarpie dopiero shader */
@@ -292,28 +293,56 @@ float bliskosc(float a,float b){ return 1.-smoothstep(a,b,dyst); }
 
   const gra = L.gra, tex = tekstura(), siatki = [];
   const P = L.powierzchnie = { tex, BOK: B, wysokosci, normT: { value: null }, czas: { value: 0 }, szum: false, norm: false, ustaw, material };
-  const nowe = new Map(Object.keys(SHADERY).map(n => [m[n], { s: material(n, 's'), sn: SHADERY[n].norm && material(n, 'sn'), n: SHADERY[n].norm && material(n, 'n') }])); P.nowe = nowe;
+  const nowe = new Map(Object.keys(SHADERY).map(n => [m[n], material(n)])); P.nowe = nowe;
   opiszTeren(gra.swiat.teren);
   for (const o of [gra.swiat.teren, gra.swiat.woda, gra.swiat.lotnisko]) o.traverse(s => { if (s.isMesh && nowe.has(s.material)) siatki.push([s, s.material]); });
   /* najpierw to, co leży na wierzchu (farba, asfalt, płyta), na końcu teren i woda: karta nie liczy szumu, którego nie widać.
      Obraz jest ten sam, bo o tym, co jest wyżej, decyduje głębia i polygonOffset. Niebo ma -10 i nadal rysuje się pierwsze. */
   const KOLEJNOSC = new Map([[m.farba, -5], [m.asfalt, -4], [m.beton, -3], [m.teren, 4], [m.woda, 5]]);
   const dane = siatki.map(([s, stary]) => ({ s, stary, nowy: nowe.get(stary), kolStara: s.renderOrder, kolNowa: KOLEJNOSC.get(stary) ?? s.renderOrder }));
-  const kawalki = gra.swiat.teren.children.map(s => { s.geometry.computeBoundingSphere(); const c = s.geometry.boundingSphere.center; return { s, x: c.x, z: c.z, d: 0 }; });
-  /* oba efekty (szum i normalne) wybierają razem jeden materiał dla każdej powierzchni */
+  for (const d of dane) d.s.material = d.nowy;
   function ustaw(co, tak) {
-    P[co] = tak; const ma = P.szum || P.norm;
+    P[co] = tak; WAGI.szW.value = P.szum ? 1 : 0; WAGI.noW.value = P.norm ? 1 : 0; const ma = P.szum || P.norm;
     for (const d of dane) {
-      d.s.material = (P.szum ? (P.norm && d.nowy.sn) || d.nowy.s : P.norm && d.nowy.n) || d.stary;
       d.s.renderOrder = ma ? d.kolNowa : d.kolStara;
     }
   }
-  /* kawałki terenu od najbliższego: stoki zasłonięte przez inne nie są liczone */
-  P.sortuj = g => {
-    const k = g.kamera.position; for (const c of kawalki) c.d = (c.x - k.x) ** 2 + (c.z - k.z) ** 2;
-    kawalki.sort((p, q) => p.d - q.d).forEach((c, i) => { c.s.renderOrder = 4 + i / 1000; });
+
+  /* TEREN W KILKU WERSJACH: ten sam materiał, ale kawałek dostaje shader bez tego, co i tak wyszłoby w nim zero. Dalej niż 480 m nie ma
+     źdźbeł i drobnych wypukłości, dalej niż 4 km średnich plam, poza zasięgiem map nie ma cieni, a na płaskim nie ma skał, śniegu,
+     plaży i połysku. Obraz jest ten sam, pracy dużo mniej. */
+  const blisko = gra.swiat.teren.children[0];
+  const BEZ = {
+    cieni: ['if(mcWl>.5) directLight.color *= mcCien( -vViewPosition, nonPerturbedNormal );', /directLight\.color\*=\(receiveShadow[^;]*;/, /\{ float aoZ=0\.; vec2 u=\(aoM[\s\S]*?#endif\n \}/],
+    zdzbel: ['if(dyst<480.)', 'if(dyst<260.)'], plam: ['if(wS+wN>.02&&dyst<4000.)', /c=texture2D\(szumT,[^;]*?\/171\.00\)/],
+    skal: ['if(h>330.||stok>.035)', 'if(h<-1.)', 'if(wS+wN>.02&&dyst<4000.)', 'if(mrWl*mrNiebo>0.&&material.roughness<.86)'],
   };
-  /* po jednej siatce na każdy wariant materiału, do zbudowania shaderów z wyprzedzeniem */
-  P.warianty = () => [...nowe].flatMap(([stary, v]) => { const d = dane.find(d => d.stary === stary); return d ? [v.sn, v.s, v.n, stary].filter(Boolean).map(mt => new THREE.Mesh(d.s.geometry, mt)) : []; });
-  L.efekty.dodaj('szum', { wlacz() { ustaw('szum', true); }, wylacz() { ustaw('szum', false); }, klatka(g) { P.sortuj(g); } });
+  const KLASY = [[], ['cieni'], ['cieni', 'zdzbel'], ['cieni', 'zdzbel', 'plam']].flatMap(k => [k, [...k, 'skal']]);
+  /* cień albo zaciemnienie sięga tego kawałka: wtedy zostaje komplet */
+  const zCieniem = k => !!(L.cienie?.wl && L.cienie.siega(k) || L.ao?.wl && L.ao.siega(k));
+  let klasy = null;
+  const klasa = (k, p) => {
+    if (k.nr !== gra.renderer.info.render.frame) {
+      k.nr = gra.renderer.info.render.frame; const d = Math.hypot(Math.max(k.min.x - p.x, 0, p.x - k.max.x), Math.max(k.min.y - p.y, 0, p.y - k.max.y), Math.max(k.min.z - p.z, 0, p.z - k.max.z));
+      k.kl = (d <= 142 || zCieniem(k) ? 0 : d <= 480 ? 1 : d <= 4000 ? 2 : 3) * 2 + (k.plaski ? 1 : 0);
+    }
+    return k.kl;
+  };
+  function odchudzony(mat, i) {
+    const n = mat.clone(), ciecia = KLASY[i].flatMap(b => BEZ[b]).map(c => typeof c === 'string' ? new RegExp(c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g') : c); n.name = mat.name + ' bez: ' + KLASY[i].join(', ');
+    n.onBeforeCompile = (s, r) => { mat.onBeforeCompile(s, r); for (const c of ciecia) s.fragmentShader = s.fragmentShader.replace(c, t => t.startsWith('if(mcWl') ? '' : t.startsWith('if') ? 'if(false)' : t.startsWith('c=') ? 'c=vec4(.5)' : ''); };
+    n.customProgramCacheKey = () => mat.customProgramCacheKey() + '|bez-' + KLASY[i]; for (const e of [L.cienie, L.roughness, L.ao, L.chmury]) e?.oplecione[e.oplecione.set ? 'set' : 'add'](n, 'teren'); return n;
+  }
+  P.teren = () => {
+    if (document.readyState === 'loading') return;   /* dopiero gdy wszystkie efekty dołożyły swoje do materiału */
+    if (!klasy) {
+      const k = blisko.userData.kawalki; klasy = KLASY.map((_, i) => { if (!i) return { s: blisko }; const s = new THREE.Mesh(blisko.geometry, blisko.material); s.receiveShadow = true; s.name = 'teren: ' + KLASY[i]; blisko.parent.add(s); return { s, pary: new Map() }; });
+      klasy.forEach(({ s }, i) => L.kawalkami(s, k, (q, p) => klasa(q, p) === i));
+    }
+    klasy.forEach(({ s, pary }, i) => {
+      if (!i) return; const m = blisko.material; s.renderOrder = blisko.renderOrder + i / 1000; if (!pary.has(m)) pary.set(m, { m: odchudzony(m, i), v: m.version });
+      const d = pary.get(m); s.material = d.m; if (d.v !== m.version) { d.v = m.version; d.m.needsUpdate = true; }
+    });
+  };
+  L.efekty.dodaj('szum', { wlacz() { ustaw('szum', true); }, wylacz() { ustaw('szum', false); } });
 })();

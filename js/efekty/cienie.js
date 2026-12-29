@@ -17,7 +17,7 @@
   };
   const PUSTA = new THREE.DataTexture(new Uint8Array(4), 1, 1); PUSTA.needsUpdate = true;
   /* wartości wspólne dla wszystkich materiałów; te same obiekty, więc wystarczy zmienić je raz na klatkę */
-  const U = { mcI: { value: 9 }, mcSloneczko: { value: 1 }, mcOdKam: { value: 40 } };
+  const U = { mcWl: { value: 0 }, mcI: { value: 9 }, mcSloneczko: { value: 1 }, mcOdKam: { value: 40 } };
   for (const [n, m] of Object.entries(mapy)) {
     m.kam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); m.kam.matrixAutoUpdate = false; m.scena = new THREE.Scene(); m.scena.matrixWorldAutoUpdate = false; m.lista = []; m.M = new M4(); m.wysO = 0; m.gotowa = false;
     U['mc' + n] = { value: PUSTA }; U['mc' + n + 'm'] = { value: new M4() }; U['mc' + n + 'p'] = { value: new THREE.Vector4() }; U['mc' + n + 'q'] = { value: new THREE.Vector4() };   /* q: siła, poziom szukania, mak, margines brzegu */
@@ -29,7 +29,7 @@
   const wspolnaWys = { value: 0 };
   const rzucajacy = mapa => new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { wO: wspolnaWys, obraz: { value: mapa || null }, prog: { value: .4 } }, defines: mapa ? { LISTKI: 1 } : {},
-    vertexShader: 'uniform float wO; varying float h; varying vec2 u; void main(){ vec4 q=vec4(position,1.);\n#ifdef USE_INSTANCING\n q=instanceMatrix*q;\n#endif\n q=modelMatrix*q; h=q.y-wO; u=uv; gl_Position=projectionMatrix*viewMatrix*q; }',
+    vertexShader: '#ifdef CZESCI\nuniform mat4 cz[CZESCI]; attribute float czesc;\n#endif\nuniform float wO; varying float h; varying vec2 u; void main(){ vec4 q=vec4(position,1.);\n#ifdef USE_INSTANCING\n q=instanceMatrix*q;\n#endif\n#ifdef CZESCI\n q=cz[int(czesc+.5)]*q;\n#else\n q=modelMatrix*q;\n#endif\n h=q.y-wO; u=uv; gl_Position=projectionMatrix*viewMatrix*q; }',
     fragmentShader: 'uniform sampler2D obraz; uniform float prog; varying float h; varying vec2 u; void main(){\n#ifdef LISTKI\n if(texture2D(obraz,u).a<prog) discard;\n#endif\n gl_FragColor=vec4(1.,h,0.,1.); }',
   });
   const zwykly = rzucajacy();
@@ -73,12 +73,12 @@
   const nieprzezroczysty = o => o.isMesh && !o.material.transparent && !o.material.isMeshBasicMaterial;
   let wersja = '', czesciJeta = null;
   function zbierz() {
-    const model = scena.getObjectByName('odrzutowiec: model'), lot = scena.getObjectByName('lotnisko: modele'), las = scena.getObjectByName('drzewa: modele'), k3 = L.kokpit3d?.grupa, jest = !!gra.samolot.gotowy;
+    const model = L.znajdz('odrzutowiec: model'), lot = L.znajdz('lotnisko: modele'), las = L.znajdz('drzewa: modele'), k3 = L.kokpit3d?.grupa, jest = !!gra.samolot.gotowy;
     const v = [!!model, jest, !!k3, S.y].join(); if (v === wersja) return; wersja = v; for (const m of Object.values(mapy)) wyczysc(m); osie();
     /* samolot: części nieruchome względem siebie razem, więc kilka wywołań zamiast kilkudziesięciu */
     if (model && jest) {
       if (!czesciJeta) { const gr = new Map(); model.traverse(o => { if (nieprzezroczysty(o)) gr.has(o.parent) ? gr.get(o.parent).push(o) : gr.set(o.parent, [o]); }); czesciJeta = [...gr.values()].map(l => { const sk = l[0].getWorldScale(new V3()).x; let ile = 0; for (const o of l) ile += (o.userData.pelna || o.geometry).attributes.position.count; return { o: l[0], g: uprosc(l, (ile > 20000 ? .03 : .012) / sk) }; }); }
-      for (const c of czesciJeta) { dodaj(mapy.A, c.o, c.g); dodaj(mapy.K, c.o, c.g); }
+      for (const m of [mapy.A, mapy.K]) { const k = L.razem(czesciJeta, zwykly, false); k.matrixAutoUpdate = k.matrixWorldAutoUpdate = false; m.scena.add(k); m.lista.push({ o: model, k, widac: null }); }
     } else gra.samolot.bryly.traverse(o => { if (nieprzezroczysty(o) || o.isMesh && (o.name === 'kadlub')) dodaj(mapy.A, o, o.geometry, zwykly, () => o.visible && o.parent.visible); });
     if (k3) k3.traverse(o => { if (o.isMesh && o.material.isMeshLambertMaterial) dodaj(mapy.K, o, o.geometry); });
     const budynki = []; if (lot && jest) lot.traverse(o => { if (o.isMesh) budynki.push(o); }); swiat.lotnisko.traverse(o => { if (o.isMesh && o.castShadow && !(jest && swiat.lotnisko.userData.zamienne.includes(o))) budynki.push(o); });
@@ -111,7 +111,7 @@
   const KLASY = { ziemia: { A: .004, C: .03, T: .06 }, budynek: { A: .01, C: .22 }, samolot: { A: .035, C: .05, T: .1 }, drzewo: { A: .02, C: .1, T: 1.6 }, kokpit: { K: .006, C: .05 } };
   const ODSUN = { budynek: ['C', .22], samolot: ['A', .022], kokpit: ['K', .008] };   /* odsunięcie punktu od ściany, z której patrzymy */
   const FUNKCJA = `
-uniform float mcSloneczko,mcOdKam; uniform int mcI;
+uniform float mcWl,mcSloneczko,mcOdKam; uniform int mcI;
 const vec2 mcD[${PROBKI}]=vec2[${PROBKI}](${DYSK.slice(0, PROBKI).map(d => `vec2(${d[0].toFixed(2)},${d[1].toFixed(2)})`).join()});
 /* p: u i v na metr, punkt mapy w metrach, rozmycie na metr wysokości; q: siła, poziom szukania, największe rozmycie, brzeg */
 float mcMapa(sampler2D t,vec3 v,vec4 p,vec4 q,float zapas){
@@ -133,24 +133,24 @@ float mcMapa(sampler2D t,vec3 v,vec4 p,vec4 q,float zapas){
     for (const [m, z] of Object.entries(K)) { u += `uniform sampler2D mc${m}; uniform mat4 mc${m}m; uniform vec4 mc${m}p,mc${m}q;\n`; f += ` if(mc${m}q.x>0.) s*=mcMapa(mc${m},(mc${m}m*vec4(p${od && od[0] === m ? `+n*${od[1].toFixed(3)}` : ''},1.)).xyz,mc${m}p,mc${m}q,${z.toFixed(4)});`; }
     return u + FUNKCJA + f + ' return s; }\n';
   }
-  /* materiał dostaje drugi wariant shadera; który działa, decyduje przełącznik. Stary wariant nie zmienia się wcale */
+  /* w shaderze są oba cienie, miękki i dawny; który działa, decyduje mcWl */
   const oplecione = new Map();
   function oplec(mat, kl) {
     if (!mat || oplecione.has(mat) || !(mat.isMeshStandardMaterial || mat.isMeshLambertMaterial) || mat === L.materialy.chmury) return; oplecione.set(mat, kl);
     const przed = mat.onBeforeCompile, klucz = mat.customProgramCacheKey.bind(mat)(), kod = kodKlasy(kl);
     mat.onBeforeCompile = function (s, r) {
-      przed.call(mat, s, r); Object.assign(s.uniforms, U); if (!wl) return;
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + kod).replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= mcCien( -vViewPosition, nonPerturbedNormal );'));
+      przed.call(mat, s, r); Object.assign(s.uniforms, U);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + kod).replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replaceAll('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n if(mcWl>.5) directLight.color *= mcCien( -vViewPosition, nonPerturbedNormal );').replaceAll('color*=receiveShadow?', 'color*=(receiveShadow&&mcWl<.5)?').replaceAll('directLight.visible && receiveShadow', 'directLight.visible && receiveShadow && mcWl<.5'));
     };
-    mat.customProgramCacheKey = () => klucz + (wl ? '|miekkie-' + kl : ''); mat.needsUpdate = true;
+    mat.customProgramCacheKey = () => klucz + '|miekkie-' + kl; mat.needsUpdate = true;
   }
   const ZIEMIA = new Set(['teren', 'woda', 'beton', 'asfalt', 'farba'].map(n => L.materialy[n]));
   function oplecWszystko() {
-    for (const [stary, v] of L.powierzchnie?.nowe || []) for (const x of [v.s, v.sn, v.n]) oplec(x, ZIEMIA.has(stary) ? 'ziemia' : 'budynek');
+    for (const [stary, x] of L.powierzchnie?.nowe || []) oplec(x, ZIEMIA.has(stary) ? 'ziemia' : 'budynek');
     const galaz = (o, kl) => o?.traverse(x => { if (x.isMesh) oplec(x.material, kl); });
-    galaz(L.kokpit3d?.grupa, 'kokpit'); galaz(gra.samolot.obiekt, 'samolot'); galaz(scena.getObjectByName('lotnisko: modele'), 'budynek'); galaz(swiat.drzewa, 'drzewo');
-    scena.getObjectByName('drzewa: modele')?.children.forEach(o => { if (o.castShadow) oplec(o.material, 'drzewo'); });
-    swiat.lotnisko.traverse(o => { if (o.isMesh) oplec(o.material, ZIEMIA.has(o.material) || [...ZIEMIA].some(z => L.powierzchnie && Object.values(L.powierzchnie.nowe.get(z) || {}).includes(o.material)) ? 'ziemia' : 'budynek'); });
+    galaz(L.kokpit3d?.grupa, 'kokpit'); galaz(gra.samolot.obiekt, 'samolot'); galaz(L.znajdz('lotnisko: modele'), 'budynek'); galaz(swiat.drzewa, 'drzewo');
+    L.znajdz('drzewa: modele')?.children.forEach(o => { if (o.castShadow) oplec(o.material, 'drzewo'); });
+    swiat.lotnisko.traverse(o => { if (o.isMesh) oplec(o.material, ZIEMIA.has(o.material) || [...ZIEMIA].some(z => L.powierzchnie && L.powierzchnie.nowe.get(z) === o.material) ? 'ziemia' : 'budynek'); });
     scena.traverse(o => { if (o.isMesh) oplec(o.material, 'ziemia'); });
   }
 
@@ -176,11 +176,18 @@ float mcMapa(sampler2D t,vec3 v,vec4 p,vec4 q,float zapas){
   }
 
   function przelacz(tak) {
-    wl = tak; oplecWszystko(); swiat.slonce.castShadow = !tak; for (const m of oplecione.keys()) m.needsUpdate = true;
+    wl = tak; U.mcWl.value = tak ? 1 : 0; oplecWszystko(); R.shadowMap.autoUpdate = !tak;   /* mapa dawnych cieni czeka, nie licząc się */
     if (!tak) for (const n of Object.keys(mapy)) U['mc' + n + 'q'].value.x = 0;
   }
-  /* zbudowanie drugiego kompletu shaderów po cichu, żeby pierwsze przełączenie w locie nie przycięło gry */
-  L.efekty.warianty.cienie = (() => { wl = !wl; swiat.slonce.castShadow = !wl; });
-  L.cienie = { mapy, U, oplecWszystko, oplecione, zbierz, get wl() { return wl; } };
+  /* czy cień z którejś mapy może paść na ten kawałek terenu (prostopadłościan min-max) */
+  function siega(k) {
+    const cx = (k.min.x + k.max.x) / 2, cy = (k.min.y + k.max.y) / 2, cz = (k.min.z + k.max.z) / 2, dx = k.max.x - cx, dy = k.max.y - cy, dz = k.max.z - cz;
+    for (const n of ['A', 'C', 'T']) {
+      if (!(U['mc' + n + 'q'].value.x > 0) || n === 'A' && mapy.A.wysO - 20 - k.max.y > 250) continue; const e = mapy[n].M.elements;
+      if (Math.abs(e[0] * cx + e[4] * cy + e[8] * cz + e[12] - .5) < .5 + Math.abs(e[0]) * dx + Math.abs(e[4]) * dy + Math.abs(e[8]) * dz && Math.abs(e[1] * cx + e[5] * cy + e[9] * cz + e[13] - .5) < .5 + Math.abs(e[1]) * dx + Math.abs(e[5]) * dy + Math.abs(e[9]) * dz) return true;
+    }
+    return false;
+  }
+  L.cienie = { siega, mapy, U, oplecWszystko, oplecione, zbierz, get wl() { return wl; } };
   L.efekty.dodaj('cienie', { wlacz() { przelacz(true); }, wylacz() { przelacz(false); }, klatka });
 })();

@@ -36,23 +36,15 @@
   /* modele wczytują się chwilę po starcie, dlatego hangarów szukamy, aż się pojawią */
   function znajdzHangary(g) {
     const l = []; g.scena.traverse(o => { if (o.isMesh && o.material.name === 'hangar') l.push(o); }); if (!l.length) return;
-    const stary = l[0].material, nowy = stary.clone(); nowy.name = 'hangar: normalne'; nowy.normalMap = normalneZKoloru(stary.map); nowy.normalScale.set(1, 1); hangary = { l, stary, nowy }; pokazHangary(); rozgrzej(g);
+    const stary = l[0].material, nowy = stary.clone(); nowy.name = 'hangar: normalne'; nowy.normalMap = normalneZKoloru(stary.map); hangary = nowy; for (const o of l) o.material = nowy; pokazHangary();
   }
-  const pokazHangary = () => { if (hangary) for (const o of hangary.l) o.material = wlaczone ? hangary.nowy : hangary.stary; };
-
-  /* shadery wszystkich kombinacji przełączników budowane po cichu, jeden po drugim, żeby przełączanie w locie nie przycinało gry */
-  async function rozgrzej(g) {
-    await L.efekty.prosba;   /* dopiero gdy gracz otworzy panel efektów */
-    const siatki = [...P.warianty(), new THREE.Mesh(hangary.l[0].geometry, hangary.nowy), new THREE.Mesh(hangary.l[0].geometry, hangary.stary)];
-    for (const s of siatki) { const scena = new THREE.Scene(); scena.add(s); try { await g.renderer.compileAsync(scena, g.kamera, g.scena); } catch (e) { console.error(e); return; } }
-    g.shaderyGotowe = true;
-  }
+  const pokazHangary = () => { hangary?.normalScale.setScalar(wlaczone ? 1 : 0); };   /* 0 = gładko, jak bez mapy */
 
   P.normT.value = tekstura(); P.wysokosci = null;
   let licznik = 0;
   L.efekty.dodaj('normalne', {
     wlacz() { wlaczone = true; P.ustaw('norm', true); pokazHangary(); },
     wylacz() { wlaczone = false; P.ustaw('norm', false); pokazHangary(); },
-    klatka(g, dt) { P.czas.value = (P.czas.value + dt) % 3600; if (!P.szum) P.sortuj(g); if (!hangary && licznik++ % 10 === 0) znajdzHangary(g); },
+    klatka(g, dt) { P.czas.value = (P.czas.value + dt) % 3600; if (!hangary && licznik++ % 10 === 0) znajdzHangary(g); },
   });
 })();

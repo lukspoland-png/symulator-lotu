@@ -41,7 +41,7 @@
     if (!e.repeat) {
       const s = gra.stan;
       if (e.code === 'KeyE') L.efekty.panel();
-      if (e.code === 'KeyB') L.efekty.porownajGdyGotowe();
+      if (e.code === 'KeyB') L.efekty.porownaj();
       if (e.code === 'KeyP' || e.code === 'Escape') pauza();
       if (e.code === 'KeyR' && !$('hud').hidden) return start(gra.tryb);
       if (gra.gramy && !s.rozbity) {
@@ -132,7 +132,7 @@
       const st = ster(), n = Math.max(1, Math.ceil(dt * 120)); for (let i = 0; i < n; i++) L.fizyka.krok(s, st, dt / n);
       L.hud.klatka(s, gra.kokpit, innerHeight / kamera.fov); L.hud.podpowiedz(podpowiedz(s)); koniec(s, dt);
     }
-    samolot.klatka(s); odlamki.klatka(dt); ustawKamere(s, dt); L.efekty.klatka(dt); potok.rysuj(dt);
+    samolot.klatka(s); odlamki.klatka(dt); ustawKamere(s, dt); if (document.readyState !== 'loading') { L.efekty.klatka(dt); potok.rysuj(dt); }   /* zanim dojdą wszystkie efekty, obrazu nie widać, a każdy z nich budowałby shadery od nowa */
     klatek++; if (teraz - odKiedy > 500) { gra.fps = klatek * 1000 / (teraz - odKiedy); $('fps').textContent = 'FPS: ' + Math.round(gra.fps); klatek = 0; odKiedy = teraz; }
     requestAnimationFrame(klatka);
   }
