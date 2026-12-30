@@ -31,6 +31,7 @@
       swiat.slonce.color.copy(s.slonce); swiat.slonce.intensity = s.mocS; swiat.wypelnienie.color.copy(s.gora); swiat.wypelnienie.groundColor.copy(s.dol); swiat.wypelnienie.intensity = s.mocW;
       L.kolorHoryzontu.copy(s.mgla); scena.fog.near = s.blisko; scena.fog.far = s.daleko; L.materialy.chmury.emissive.copy(s.chmury); ustawCienie(stareCienie.bok, stareCienie.mapa, stareCienie.daleko);
     }
+    L.hdri?.swiatlo();
   }
 
   /* ---------- wspólny kod shaderów ---------- */
@@ -296,7 +297,7 @@ void main(){ float w=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996, r=.003
       if (!wl.chmury || !cienCPU) return 1; const S = U.slonce.value, t = Math.max(0, BAZA - y) / S.y, u = ((x + S.x * t - U.wiatr.value.x) / BOK * 512 - .5), v = ((z + S.z * t - U.wiatr.value.y) / BOK * 512 - .5), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
       const c = (p, q) => cienCPU[(((q % 512) + 512) % 512 * 512 + ((p % 512) + 512) % 512) * 4 + (wl.zlota ? 0 : 1)] / 255, k = (c(i, j) * (1 - a) + c(i + 1, j) * a) * (1 - b) + (c(i, j + 1) * (1 - a) + c(i + 1, j + 1) * a) * b; const sl = wl.zlota ? T.gladko(.04, .62, k) : T.gladko(.02, .75, k); return sl + (1 - sl) * T.gladko(BAZA - 200, BAZA + 700, y);
     },
-    oplecWszystko, oplecione: zMgla, get jakosc() { return jakosc; }, JAKOSC, wl, U, M, cele,
+    ustawSwiatlo, oplecWszystko, oplecione: zMgla, get jakosc() { return jakosc; }, JAKOSC, wl, U, M, cele,
     ustawJakosc(j) { if (!JAKOSC[j]) return; jakosc = j; try { localStorage.setItem(KLUCZ, j); } catch { /* tryb prywatny */ } const s = document.getElementById('jakosc-chmur'); if (s) s.value = j; },
   };
   const wybor = document.getElementById('jakosc-chmur'); if (wybor) { wybor.value = jakosc; wybor.onchange = () => { L.chmury.ustawJakosc(wybor.value); wybor.blur(); }; }

@@ -1,15 +1,37 @@
 /* SZYBSZE ŚWIATŁO: ten sam wzór co w Three.js, zapisany zwarcie dla jednego słońca i jednego nieba.
    Oryginał liczy kilka rzeczy dwa razy i trzyma w karcie tyle liczb naraz, że duże shadery (teren, pas) wpadają w wolniejszy tryb.
    Działa tylko tam, gdzie wzór jest dokładnie ten sam: zwykły materiał, jedno słońce, jedno światło nieba, bez mapy otoczenia.
-   W każdym innym przypadku (np. gdy dojdzie HDRI) zostaje oryginalny kod Three.js.
-   LK_BEZMETALU = materiał na pewno bez metalu, LK_MAT = na pewno matowy (teren): odpada wygładzanie ostrego horyzontu w odbiciu. */
+   W każdym innym przypadku zostaje oryginalny kod Three.js.
+   LK_BEZMETALU = materiał na pewno bez metalu, LK_MAT = na pewno matowy (teren): odpada wygładzanie ostrego horyzontu w odbiciu.
+
+   ŚWIATŁO ZE ZDJĘCIA NIEBA (efekt HDRI, js/efekty/hdri.js): hdWl = 1 zamienia dwukolorowe światło nieba na światło ze zdjęcia.
+   hdS to światło z każdej strony świata zapisane w 9 kolorach (harmoniczne sferyczne), tanie, bez tekstury.
+   HD_MAPA mają tylko materiały, na których widać odbicia: tam dochodzi zdjęcie nieba, tym bardziej rozmyte, im większe roughness. */
 (function () {
   const C = THREE.ShaderChunk;
+  LOT.hdU = { hdWl: { value: 0 }, hdS: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, hdMapa: { value: null } };
   C.common += `
 #if defined( STANDARD ) && ! defined( PHYSICAL ) && ! defined( USE_ENVMAP ) && ! defined( USE_LIGHTMAP ) && ! defined( IOR ) && ! defined( USE_DIFFUSE_ROUGHNESS ) && ! defined( USE_RETROREFLECTION ) && NUM_DIR_LIGHTS == 1 && NUM_HEMI_LIGHTS == 1 && NUM_POINT_LIGHTS == 0 && NUM_SPOT_LIGHTS == 0 && NUM_RECT_AREA_LIGHTS == 0
 #define LK 1
 #endif
 `;
+  C.lights_pars_begin = `uniform float hdWl; uniform vec3 hdS[9];
+#ifdef HD_MAPA
+uniform samplerCube hdMapa;
+#endif
+vec3 hdSwiat(vec3 v){ return (vec4(v,0.)*viewMatrix).xyz; }
+vec3 hdSuma(vec3 n){ return max(hdS[0]+hdS[1]*n.y+hdS[2]*n.z+hdS[3]*n.x+hdS[4]*(n.x*n.y)+hdS[5]*(n.y*n.z)+hdS[6]*(3.*n.z*n.z-1.)+hdS[7]*(n.x*n.z)+hdS[8]*(n.x*n.x-n.y*n.y),0.); }
+/* ile nieba pada na powierzchnię zwróconą w stronę n i co się odbija w kierunku r (układ kamery) */
+vec3 hdPada(vec3 n){ return hdSuma(hdSwiat(n)); }
+vec3 hdOdbicie(vec3 r,float sz){
+#ifdef HD_MAPA
+ return textureLod(hdMapa,hdSwiat(r),sz*5.).rgb*(1.9-.9*sz);   /* gładkie trochę mocniej, żeby niebo było widać w blasze i szybach tak wyraźnie jak dotąd */
+#else
+ return hdSuma(hdSwiat(r))*RECIPROCAL_PI;
+#endif
+}
+${C.lights_pars_begin}`.replace(/(vec3 getHemisphereLightIrradiance[\s\S]*?)return irradiance;/, '$1return hdWl>.5?hdPada(normal):irradiance;')
+    .replace(/(vec3 getIndirectLightRadiance[\s\S]*?)return radiance;/, '$1return hdWl>.5?hdOdbicie(normalize(mix(lookupVec,lookupNormal,pow4(roughness))),roughness):radiance;');
   C.lights_physical_fragment = `#ifdef LK
 PhysicalMaterial material; vec3 geometryNormal=normal, geometryViewDir=normalize(vViewPosition); float lkM=metalnessFactor;
 { vec3 q=max(abs(dFdx(nonPerturbedNormal)),abs(dFdy(nonPerturbedNormal))); material.roughness=min(max(roughnessFactor,.045)+max(max(q.x,q.y),q.z),1.); }
@@ -40,7 +62,9 @@ IncidentLight directLight;
  #else
  float pw=.5*length(vec2(dFdx(rl),dFdy(rl))), hw=saturate(rl/max(sqrt((rl+pw)*(rl+pw)+sr)+sqrt((rl-pw)*(rl-pw)+sr),2e-4)+.5);
  #endif
- vec3 L=directLight.color*nl, odb=(ambientLightColor+mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,hw))*RECIPROCAL_PI;
+ vec3 L=directLight.color*nl, odb, pada;
+ if(hdWl>.5){ odb=hdOdbicie(r,sz); pada=hdPada(normal); }
+ else { odb=(ambientLightColor+mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,hw))*RECIPROCAL_PI; pada=ambientLightColor+mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,.5*dot(normal,hemisphereLights[0].direction)+.5); }
  #ifdef LK_BEZMETALU
  vec3 df=RECIPROCAL_PI*diffuseColor.rgb; reflectedLight.directSpecular=L*((.04*(1.-f)+f)*vd*(.96+.04/E)); reflectedLight.indirectSpecular=odb*(Fs+Fm);
  #else
@@ -48,7 +72,7 @@ IncidentLight directLight;
  vec3 Ms=diffuseColor.rgb*ab.x+ab.y, Ma=diffuseColor.rgb*.952381+.047619; reflectedLight.indirectSpecular=odb*mix(vec3(Fs+Fm),Ms+Ms*Ma/(1.-(1.-E)*Ma)*(1.-E),lkM);
  #endif
  reflectedLight.directDiffuse=L*df*(.96-.96*f);
- reflectedLight.indirectDiffuse=(ambientLightColor+mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,.5*dot(normal,hemisphereLights[0].direction)+.5))*df*(1.-Fs-Fm);
+ reflectedLight.indirectDiffuse=pada*df*(1.-Fs-Fm);
 }
 #else
 ${C.lights_fragment_begin}

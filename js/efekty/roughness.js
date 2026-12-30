@@ -1,8 +1,8 @@
 /* EFEKT „Roughness”: każdy materiał błyszczy po swojemu i nierówno. 0 = lustro, 1 = zupełny mat.
    Wzory na ziemi korzystają z plam, które i tak liczy szum (js/efekty/szum.js zapisuje je w mrS, tylko gdy ten efekt działa),
    a na samolocie ta sama tekstura szumu jest czytana we współrzędnych samolotu, więc smugi lecą razem z nim.
-   Połysk bierze się ze słońca (z cieniem) i z prostego nieba: horyzont, zenit i poświata wokół słońca. Gdy dojdą odbicia HDRI,
-   wystarczy ustawić L.roughness.U.mrNiebo na 0, a wartości połysku zostają.
+   Połysk bierze się ze słońca (z cieniem) i z prostego nieba: horyzont, zenit i poświata wokół słońca. Gdy działa HDRI,
+   mrNiebo = 0 i odbija się niebo ze zdjęcia, a wartości połysku zostają.
    Przeciw iskrzeniu: tam, gdzie normalna zmienia się szybciej niż piksele, połysk sam robi się szerszy i słabszy. */
 (function () {
   const L = globalThis.LOT, gra = L.gra, { renderer: R, scena, kamera, swiat } = gra, M4 = THREE.Matrix4, m = L.materialy;
@@ -57,7 +57,7 @@ vec3 mrFres(vec3 f0,float sz,float nv){ vec4 r=sz*vec4(-1.,-.0275,-.572,.022)+ve
  if(mrWl>.5){ ${SAM} vec3 kv=normalize(vViewPosition), sl=directionalLights[0].direction, h=normalize(kv+sl); float ja=dot(vColor.rgb,vec3(.3,.59,.11)), bl=texture2D(mrSzum,vec2(sp.x+sp.y*.7,sp.z)*2.7).r;
   float sz=clamp(mix(.82,.34,smoothstep(.13,.42,ja))+(bl-.5)*.22,.22,.95), a2=sz*sz; a2*=a2; float nh=saturate(dot(normal,h)), nl=saturate(dot(normal,sl)), d=nh*nh*(a2-1.)+1.;
   vec3 f=vec3(.04+.22*smoothstep(.30,.45,ja)); reflectedLight.directDiffuse+=directLight.color*nl*f*min(6.,a2/(3.1416*d*d))*.35;
-  reflectedLight.indirectDiffuse+=mrNiebo*mrNieboKolor(reflect(-kv,normal),sl,sz)*mrFres(f,sz,saturate(dot(normal,kv)))*(1.-.7*sz)*.45; }
+  reflectedLight.indirectDiffuse+=(hdWl>.5?hdOdbicie(reflect(-kv,normal),sz):mrNiebo*mrNieboKolor(reflect(-kv,normal),sl,sz))*mrFres(f,sz,saturate(dot(normal,kv)))*(1.-.7*sz)*.45; }
 #endif`;
 
   /* ---------- dołączanie do materiałów ---------- */
@@ -89,12 +89,13 @@ vec3 mrFres(vec3 f0,float sz,float nv){ vec4 r=sz*vec4(-1.,-.0275,-.572,.022)+ve
   let szkla = null;
   function zrobSzkla() {
     const e = L.kokpit3d?.grupa.children.find(o => o.isMesh && o.material.isMeshBasicMaterial); if (!e || szkla) return;
-    szkla = new THREE.Mesh(e.geometry, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { ...U, sl: { value: new THREE.Vector3() }, kol: { value: new THREE.Color() } },
+    szkla = new THREE.Mesh(e.geometry, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { ...U, ...L.hdU, sl: { value: new THREE.Vector3() }, kol: { value: new THREE.Color() } },
       vertexShader: 'varying vec3 p,n,q; void main(){ q=position; vec4 v=modelViewMatrix*vec4(position,1.); p=v.xyz; n=normalMatrix*normal; gl_Position=projectionMatrix*v; }',
       fragmentShader: `varying vec3 p,n,q; uniform vec3 sl,kol;
+uniform float hdWl; uniform samplerCube hdMapa;
 ${WSP}
 void main(){ vec3 v=normalize(-p),N=normalize(n); float pal=smoothstep(.60,.78,texture2D(mrSzum,q.xy*vec2(9.,7.)).a)*smoothstep(.45,.6,texture2D(mrSzum,q.xy*2.3+.3).r), sz=.10+pal*.22; vec3 r=reflect(-v,N); float f=.04+.96*pow(1.-clamp(dot(N,v),0.,1.),5.);
- vec3 c=mrNieboKolor(r,sl,sz)*f*.35+kol*pow(max(dot(r,sl),0.),mix(900.,90.,pal))*.25+mrHor*pal*.006; gl_FragColor=vec4(min(c,vec3(.35)),1.);
+ vec3 c=(hdWl>.5?textureLod(hdMapa,(vec4(r,0.)*viewMatrix).xyz,sz*5.).rgb:mrNieboKolor(r,sl,sz))*f*.35+kol*pow(max(dot(r,sl),0.),mix(900.,90.,pal))*.25+mrHor*pal*.006; gl_FragColor=vec4(min(c,vec3(.35)),1.);
 #include <colorspace_fragment>
 }` }));
     szkla.renderOrder = 5; szkla.visible = false; szkla.name = 'szklo ekranow'; L.kokpit3d.grupa.add(szkla);

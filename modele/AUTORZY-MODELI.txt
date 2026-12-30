@@ -1,4 +1,4 @@
-Modele 3D użyte w grze. Licencja wszystkich: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Modele 3D użyte w grze. Licencja wszystkich modeli: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 
 Odrzutowiec: "F22 Raptor FREE", autor: NLM
   https://sketchfab.com/3d-models/f22-raptor-free-2a64abf0866a405c865466c7642ca689
@@ -15,3 +15,13 @@ Hangary: "j type hanger", autor: ElectricL (ElectricLeo)
 Drzewa: "Low Poly Forest Tree Pack", autor: 99.Miles
   https://sketchfab.com/3d-models/low-poly-forest-tree-pack-5ff5a51e74324845a4e4905f182dfb2b
   Zmiany: wybrane 8 drzew, zmieniona wysokość, ostre krawędzie przezroczystości, uproszczona wersja w oddali.
+
+Zdjęcia nieba (HDRI), z których gra bierze światło i odbicia. Licencja obu: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+
+Złota godzina: "Goegap Road", autorzy: Greg Zaal i James Ray Cock (Poly Haven)
+  https://polyhaven.com/a/goegap_road
+  Zmiany: słońce przeniesione do głównego światła gry, niebo obrócone do naszego słońca, pod horyzontem kolor naszej doliny, góry ze zdjęcia zastąpione niebem, obraz zmniejszony i zapisany z gotowymi rozmyciami.
+
+Dzień: "Kloofendal 48d Partly Cloudy (Pure Sky)", autorzy: Greg Zaal i Jarod Guest (Poly Haven)
+  https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+  Zmiany: słońce przeniesione do głównego światła gry, niebo obrócone do naszego słońca, pod horyzontem kolor naszej doliny, obraz zmniejszony i zapisany z gotowymi rozmyciami.

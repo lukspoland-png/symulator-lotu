@@ -216,7 +216,7 @@
       gra.samolot.gotowy = tak ? jet : null; gra.samolot.oko.copy(tak ? jet.oko : gra.samolot.okoBryl); gra.samolot.kameraZa.copy(tak ? kameraModelu : kameraBryl);
       T.przeszkodyModeli(tak);
     };
-    pokaz(true); drz.klatka(gra.kamera.position); L.cienie?.oplecWszystko(); L.roughness?.oplecWszystko(); L.ao?.oplecWszystko(); L.chmury?.oplecWszystko(); await gra.renderer.compileAsync(gra.scena, gra.kamera); pokaz(false);
+    pokaz(true); drz.klatka(gra.kamera.position); L.cienie?.oplecWszystko(); L.roughness?.oplecWszystko(); L.ao?.oplecWszystko(); L.chmury?.oplecWszystko(); await L.hdri?.gotowe; L.hdri?.oplecWszystko(); await gra.renderer.compileAsync(gra.scena, gra.kamera); pokaz(false);
     gra.renderer.shadowMap.needsUpdate = true;   /* dawne cienie raz na zapas, żeby ich pierwsze włączenie nie przycięło gry */
     L.efekty.dodaj('modele', { wlacz() { pokaz(true); }, wylacz() { pokaz(false); }, klatka(g) { drz.klatka(g.kamera.position); gl.klatka(); } });
   }

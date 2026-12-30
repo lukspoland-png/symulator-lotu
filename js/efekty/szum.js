@@ -331,7 +331,7 @@ float bliskosc(float a,float b){ return 1.-smoothstep(a,b,dyst); }
   function odchudzony(mat, i) {
     const n = mat.clone(), ciecia = KLASY[i].flatMap(b => BEZ[b]).map(c => typeof c === 'string' ? new RegExp(c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g') : c); n.name = mat.name + ' bez: ' + KLASY[i].join(', ');
     n.onBeforeCompile = (s, r) => { mat.onBeforeCompile(s, r); for (const c of ciecia) s.fragmentShader = s.fragmentShader.replace(c, t => t.startsWith('if(mcWl') ? '' : t.startsWith('if') ? 'if(false)' : t.startsWith('c=') ? 'c=vec4(.5)' : ''); };
-    n.customProgramCacheKey = () => mat.customProgramCacheKey() + '|bez-' + KLASY[i]; for (const e of [L.cienie, L.roughness, L.ao, L.chmury]) e?.oplecione[e.oplecione.set ? 'set' : 'add'](n, 'teren'); return n;
+    n.customProgramCacheKey = () => mat.customProgramCacheKey() + '|bez-' + KLASY[i]; for (const e of [L.cienie, L.roughness, L.ao, L.chmury, L.hdri]) e?.oplecione[e.oplecione.set ? 'set' : 'add'](n, 'teren'); return n;
   }
   P.teren = () => {
     if (document.readyState === 'loading') return;   /* dopiero gdy wszystkie efekty dołożyły swoje do materiału */
