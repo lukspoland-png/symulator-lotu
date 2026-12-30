@@ -42,18 +42,30 @@
     /* ostrzeżenie przed przeciągnięciem: cztery równe sygnały na pętlę, miękkie brzegi */
     { const x = nowy(1.04); for (let i = 0; i < x.length; i++) { const t = i / sr % .26, e = plynnie(0, .01, t) * (1 - plynnie(.14, .155, t)), f = W2 * 510 * t; x[i] = e * (Math.sin(f) + .3 * Math.sin(2 * f) + .22 * Math.sin(3 * f)); } szczyt(.5, x); B.alarm = bufor(x); }
     /* rozbicie: huk, sypiące się blachy i pogłos doliny, razem 6 s */
-    { const s0 = nowy(6), n = s0.length; let s = 0, faza = 0, kf = 0; for (let i = 0; i < 2.5 * sr; i++) { const t = i / sr; if (!(i & 63)) kf = k1(140 + 6500 * Math.exp(-t / .09)); s += (los() - s) * kf; faza += W2 * (30 + 46 * Math.exp(-t / .12)) / sr; s0[i] = Math.tanh(Math.min(1, t / .002) * (s * (2.4 * Math.exp(-t / .07) + 1.7 * Math.exp(-t / .42)) + 1.1 * Math.sin(faza) * Math.exp(-t / .38)) * 1.6); }
+    { const GRZMOT = .24; const s0 = nowy(6), n = s0.length; let s = 0, faza = 0, kf = 0; for (let i = 0; i < 2.5 * sr; i++) { const t = i / sr; if (!(i & 63)) kf = k1(140 + 6500 * Math.exp(-t / .09)); s += (los() - s) * kf; faza += W2 * (30 + 46 * Math.exp(-t / .12)) / sr; s0[i] = Math.tanh(Math.min(1, t / .002) * (s * (2.4 * Math.exp(-t / .07) + 1.7 * Math.exp(-t / .42)) + 1.1 * Math.sin(faza) * Math.exp(-t / .38)) * 1.6); }
       await oddech();
-      for (let i = 0; i < 34; i++) { const u = (los() + 1) / 2, od = .06 + 1.7 * u * u, hz = 260 * 2 ** (1.6 * (los() + 1)); metal(s0, od, .26 * Math.exp(-od / .8) * (.5 + .5 * (los() + 1) / 2), [[hz, .035, 1], [hz * 1.71, .022, .6], [hz * 2.9, .012, .35]], .9); }
+      for (let i = 0; i < 64; i++) { const u = (los() + 1) / 2, od = .06 + 2.9 * u ** 1.6, hz = 260 * 2 ** (1.6 * (los() + 1)); metal(s0, od, .42 * Math.exp(-od / .85) * (.5 + .5 * (los() + 1) / 2), [[hz, .035, 1], [hz * 1.71, .022, .6], [hz * 2.9, .012, .35]], .9); }
       await oddech();
       const poglos = dl => { const y = new Float32Array(n); for (const d of dl) { const D = Math.round(d * sr), g = 10 ** (-3 * d / 5), l = new Float32Array(D); let p = 0; const k = k1(2600); for (let i = 0; i < n; i++) { const j = i % D, v = l[j]; p += (v - p) * k; l[j] = s0[i] + p * g; y[i] += v / dl.length; } } for (let i = 0; i < n; i++) { const t = i / sr; y[i] = (s0[i] * .8 + y[i] * 2.2) * (t > 4.5 ? 1 - plynnie(4.5, 5.98, t) : 1); } return y; };
-      const l = poglos([.0531, .0677, .0793, .0971, .1237, .1511]); await oddech(); const p = poglos([.0563, .0641, .0829, .0937, .1291, .1459]); szczyt(1, l, p); B.huk = bufor(l, p); }
+      /* przeciągły grzmot w środku pasma, żeby rozbicie było słychać także na głośnikach laptopa; obwiednia w dB, [sekunda, poziom] */
+      const OBW = [[0, -14], [.08, 0], [.4, 0], [.55, -3.5], [.8, -5.5], [1.5, -11], [2, -16.5], [3, -24], [4.2, -34], [6, -60]];
+      const grzmot = y => {
+        const kg = k1(150), kd = k1(1000), kf = k1(9), x = new Float32Array(n); let a = 0, b = 0, d = 0, f = 0, e = 0, j = 0;
+        for (let i = 0; i < n; i++) { f += (los() - f) * kf; a += (los() - a) * kd; d += (a - d) * kd; b += (d - b) * kg; const v = x[i] = (d - b) * Math.exp(f * 14); e += v * v; } e = Math.sqrt(e / n);
+        for (let i = 0; i < n; i++) { const t = i / sr; while (t > OBW[j + 1][0]) j++; const [t0, d0] = OBW[j], [t1, d1] = OBW[j + 1]; y[i] += GRZMOT * Math.tanh(.7 * x[i] / e) / .6 * 10 ** ((d0 + (d1 - d0) * (t - t0) / (t1 - t0)) / 20) * (t > 4.5 ? 1 - plynnie(4.5, 5.98, t) : 1); }
+      };
+      const l = poglos([.0531, .0677, .0793, .0971, .1237, .1511]); await oddech(); const p = poglos([.0563, .0641, .0829, .0937, .1291, .1459]); await oddech(); szczyt(1, l, p); grzmot(l); await oddech(); grzmot(p); B.huk = bufor(l, p); }
+    /* koła na trawie: głuchy łomot i szur trawy */
+    { const x = nowy(.8), kg = k1(220), kd = k1(1100), kn = k1(420), kf = k1(28); let a = 0, b = 0, c = 0, f = 0, n1 = 0, n2 = 0; for (let i = 0; i < x.length; i++) { const t = i / sr; f += (los() - f) * kf; const v = los(); a += (v - a) * kd; c += (a - c) * kd; b += (c - b) * kg; n1 += (los() - n1) * kn; n2 += (n1 - n2) * kn; x[i] = Math.min(1, t / .004) * (n2 * 3.2 * (Math.exp(-t / .05) + .6 * (t > .09 ? Math.exp(-(t - .09) / .06) : 0)) + (c - b) * 2.2 * Math.exp(f * 9) * Math.min(1, t / .03) * Math.exp(-t / .2)) * Math.min(1, (.8 - t) / .15); } szczyt(.9, x); B.trawa = bufor(x); }
     return B;
   }
 
   /* ---------- tor dźwięku; ten sam w grze i w pomiarach ---------- */
-  /* poziomy krótkich dźwięków: [zza samolotu, z kokpitu] */
-  const POZIOM = { podwozie: [.5, 1.35], stuk: [.35, .8], klapy: [.22, .8], stukKlap: [.08, .2], opony: [.5, .35], uderzenie: [1, 1], alarm: [.5, .5], huk: [1.9, 1.9] };
+  /* poziomy krótkich dźwięków: [zza samolotu, z kokpitu]; podwozie i klapy w kokpicie są podane względem tego, co tam słychać z silnika (szumKabiny) */
+  const POZIOM = { podwozie: [.57, 1.18], stuk: [.35, 1.6], klapy: [.26, 1.1], stukKlap: [.08, .87], opony: [.5, .35], trawa: [.53, .42], uderzenie: [1, 1], alarm: [.5, .5], huk: [1.9, 1.9] };
+  /* głośność silnika i powietrza w kokpicie według ucha, 1 = ciąg 45% przy 600 km/h; dopasowana do pomiarów toru */
+  const szumKabiny = (n, v) => { const q = Math.min(2, (v / 1000) ** 2), d = Math.max(0, Math.min(1, (n - .75) / .25)); return Math.sqrt((24.5 * (.3 + .42 * q) ** 2 + 2.3 * plynnie(.1, .85, n) + 5.4 * d) / 5.9); };
+  const KADLUB = 1500, NA_ZEWNATRZ = 4000;   /* do tylu Hz przechodzi szum hydrauliki: przez kadłub do kokpitu i zza samolotu */
   function zbudujTor(ctx, wyjscie, B) {
     const wzm = (v = 0) => { const g = ctx.createGain(); g.gain.value = v; return g; };
     const filtr = (typ, hz, q = .5, db = 0) => { const f = ctx.createBiquadFilter(); f.type = typ; f.frequency.value = hz; f.Q.value = q; f.gain.value = db; return f; };
@@ -116,11 +128,12 @@
     }
 
     /* --- podwozie, klapy, alarm: pętle stale gotowe, słychać je tylko, gdy coś się dzieje --- */
-    function ciagly(b, r) { const s = ctx.createBufferSource(), g = wzm(0); s.buffer = b; s.loop = true; s.playbackRate.value = r; lacz(s, g, razem); s.start(0); let bylo = 0; return (moc, t, rob = r, c = .05) => { if (moc === bylo) return; bylo = moc; g.gain.setTargetAtTime(moc, t, moc ? c : .035); s.playbackRate.setTargetAtTime(moc ? rob : r * .72, t, moc ? .12 : .06); }; }
-    const podwozie = ciagly(B.hydraulika, 1), klapy = ciagly(B.hydraulika, 1.45), alarm = ciagly(B.alarm, 1);
-    let stan = null, ruchP = false, ruchK = false, dotkniecie = null, alarmDo = -9, koniecHuku = -9;
+    function ciagly(b, r, ...dalej) { const s = ctx.createBufferSource(), g = wzm(0); s.buffer = b; s.loop = true; s.playbackRate.value = r; lacz(s, ...dalej, g, razem); s.start(0); let bylo = 0; return (moc, t, rob = r, c = .05) => { if (moc === bylo) return; bylo = moc; g.gain.setTargetAtTime(moc, t, moc ? c : .035); s.playbackRate.setTargetAtTime(moc ? rob : r * .72, t, moc ? .12 : .06); }; }
+    const fP = filtr('lowpass', NA_ZEWNATRZ, -3), fK = filtr('lowpass', NA_ZEWNATRZ, -3), podwozie = ciagly(B.hydraulika, 1, fP), klapy = ciagly(B.hydraulika, 1.45, fK), alarm = ciagly(B.alarm, 1);
+    let stan = null, ruchP = false, ruchK = false, kadlub = null, dotkniecie = null, alarmDo = -9, koniecHuku = -9;
+    const plonie = s => s.silnik > .7525;   /* dopalacz już się pali, więc nie ma czego zapalać */
     function odNowa(s, t) {
-      for (const x of grane) x.cisza(t); stan = s; ruchP = ruchK = bylDopalacz = false; dotkniecie = s.przyziemienie; alarmDo = koniecHuku = ostatniZaplon = -9;
+      for (const x of grane) x.cisza(t); stan = s; ruchP = ruchK = false; bylDopalacz = plonie(s); dotkniecie = s.przyziemienie; alarmDo = koniecHuku = ostatniZaplon = -9;
       tylkoSilnik.gain.cancelScheduledValues(t); tylkoSilnik.gain.setTargetAtTime(1, t, .06);
     }
     function krok(s, kokpit, t) {
@@ -131,14 +144,16 @@
       }
       ustaw({ silnik: s.silnik, predkosc: s.predkosc * 3.6, wysokosc: Math.max(0, s.p.y - Math.max(T.WODA, T.wysokosc(s.p.x, s.p.z))), kokpit }, t);
       const rP = Math.abs(s.podwozieCel - s.podwozie) > 1e-6, rK = Math.abs(s.klapyCel - s.klapy) > 1e-6;
-      podwozie(rP ? P('podwozie') : 0, t); klapy(rK ? P('klapy') : 0, t);
-      if (ruchP && !rP) zagraj(t, B.stuk, P('stuk'), razem); if (ruchK && !rK) zagraj(t, B.stuk, P('stukKlap'), razem); ruchP = rP; ruchK = rK;
+      if (k !== kadlub) { kadlub = k; for (const f of [fP, fK]) f.frequency.setTargetAtTime(k ? KADLUB : NA_ZEWNATRZ, t, .05); }
+      const M = k ? szumKabiny(s.silnik, s.predkosc * 3.6) : 1, stuk = n => zagraj(t, B.stuk, P(n) * M, razem, { filtry: k ? [filtr('highpass', 220, -3), filtr('lowpass', KADLUB, -3)] : [] });
+      podwozie(rP ? P('podwozie') * M : 0, t); klapy(rK ? P('klapy') * M : 0, t);
+      if (ruchP && !rP) stuk('stuk'); if (ruchK && !rK) stuk('stukKlap'); ruchP = rP; ruchK = rK;
       /* przyziemienie zapisuje fizyka: tylko po co najmniej 2 s lotu, więc podskoki i początek gry się nie liczą */
-      if (s.przyziemienie !== dotkniecie) { dotkniecie = s.przyziemienie; if (dotkniecie) { const m = Math.max(.15, Math.min(1, dotkniecie.pion / 5)); zagraj(t, B.uderzenie, P('uderzenie') * (.25 + .75 * m), razem); if (dotkniecie.pas) zagraj(t, B.opony, P('opony') * (.4 + .6 * m), razem); } }
+      if (s.przyziemienie !== dotkniecie) { dotkniecie = s.przyziemienie; if (dotkniecie) { const m = Math.max(.15, Math.min(1, dotkniecie.pion / 5)); zagraj(t, B.uderzenie, P('uderzenie') * (.25 + .75 * m), razem); const n = dotkniecie.pas ? 'opony' : 'trawa'; zagraj(t, B[n], P(n) * (.4 + .6 * m), razem); } }
       if (s.przeciagniecie) alarmDo = t + .6; alarm(t < alarmDo ? P('alarm') : 0, t, 1, .008);
     }
     /* po ciszy (wyciszenie, ukryta karta) nie nadrabia dźwięków, które w tym czasie minęły */
-    const dogon = s => { if (s !== stan) return; ruchP = ruchK = false; dotkniecie = s.przyziemienie; bylDopalacz = s.silnik > .7525; };
+    const dogon = s => { if (s !== stan) return; ruchP = ruchK = false; dotkniecie = s.przyziemienie; bylDopalacz = plonie(s); };
     return { krok, dogon, glosnosc, grane, tylkoSilnik, dzwieczy: t => t < koniecHuku };
   }
 

@@ -4,7 +4,7 @@ Gra 3D w przeglądarce. Startujesz z pasa, robisz krąg nad górami i lądujesz,
 
 **Zagraj: https://lukspoland-png.github.io/symulator-lotu/**
 
-Gra jest na komputer z klawiaturą. Pierwsze wczytanie to około 27 MB, więc może chwilę potrwać.
+Gra jest na komputer z klawiaturą. Pierwsze wczytanie to około 28 MB, więc może chwilę potrwać.
 
 ## Sterowanie
 
