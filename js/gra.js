@@ -133,6 +133,7 @@
       L.hud.klatka(s, gra.kokpit, innerHeight / kamera.fov); L.hud.podpowiedz(podpowiedz(s)); koniec(s, dt);
     }
     samolot.klatka(s); odlamki.klatka(dt); ustawKamere(s, dt); if (document.readyState !== 'loading') { L.efekty.klatka(dt); potok.rysuj(dt); }   /* zanim dojdą wszystkie efekty, obrazu nie widać, a każdy z nich budowałby shadery od nowa */
+    L.dzwiek?.klatka(dt);
     klatek++; if (teraz - odKiedy > 500) { gra.fps = klatek * 1000 / (teraz - odKiedy); $('fps').textContent = 'FPS: ' + Math.round(gra.fps); klatek = 0; odKiedy = teraz; }
     requestAnimationFrame(klatka);
   }

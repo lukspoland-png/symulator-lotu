@@ -24,6 +24,7 @@ Gra jest na komputer z klawiaturą. Pierwsze wczytanie to około 27 MB, więc mo
 | E | panel efektów |
 | B | porównaj obraz przed / po |
 | P | pauza |
+| M | wycisz / włącz dźwięk |
 | R | od nowa |
 
 **Start:** trzymaj W do 100%, przy 260 km/h trzymaj ↓, a po oderwaniu schowaj podwozie (G).

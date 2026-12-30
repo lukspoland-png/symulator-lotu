@@ -25,3 +25,25 @@ Złota godzina: "Goegap Road", autorzy: Greg Zaal i James Ray Cock (Poly Haven)
 Dzień: "Kloofendal 48d Partly Cloudy (Pure Sky)", autorzy: Greg Zaal i Jarod Guest (Poly Haven)
   https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
   Zmiany: słońce przeniesione do głównego światła gry, niebo obrócone do naszego słońca, pod horyzontem kolor naszej doliny, obraz zmniejszony i zapisany z gotowymi rozmyciami.
+
+Nagrania silnika (Freesound). Licencja wszystkich: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+
+Wolne obroty: "Idle F-22 Jet Plane.flac", autor: qubodup (z filmu agencji rządowej USA)
+  https://freesound.org/s/187734/
+  Zmiany: wycięty równy fragment, wyrównana głośność, pętla bez szwu, zapis MP3.
+
+Pełny ciąg i ryk: "Afterburner sound.wav", autor: StoneyJ
+  https://freesound.org/s/104883/
+  Zmiany: wycięte równe fragmenty, wyrównana głośność, rozproszone przesterowanie, pętle bez szwu, zapis MP3.
+
+Grzmot: "Jet Engine", autor: m_cel
+  https://freesound.org/s/534856/
+  Zmiany: wycięty równy fragment, wyrównana głośność, rozproszone przesterowanie, pętla bez szwu, zapis MP3.
+
+Dopalacz i zapłon: "Afterburner", autor: TiesWijnen
+  https://freesound.org/s/413312/
+  Zmiany: wycięte fragmenty, wyrównana głośność, pętla dopalacza bez szwu, zapis MP3.
+
+Szum w kabinie: "R02-20-Inside a Cockpit.wav", autor: craigsmith
+  https://freesound.org/s/479495/
+  Zmiany: wycięty równy fragment, wyrównana głośność, pętla bez szwu, zapis MP3.

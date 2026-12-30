@@ -57,3 +57,7 @@ footer a{color:#fff}
 .przyrzady #ostrzezenie{top:9%}
 #efekty #jakosc-pole{margin-top:6px;padding-top:6px;border-top:1px solid #ffffff22}
 #jakosc-chmur{margin-left:auto;font:inherit;color:#fff;background:#132936;border:1px solid #6d8797;border-radius:4px;padding:2px 6px}
+#dzwiek{margin-top:8px;padding-top:6px;border-top:1px solid #ffffff22}
+#dzwiek-glos{flex:1;min-width:0;accent-color:#2580bf}
+#dzwiek-opis{min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
+#dzwiek-napis{position:fixed;left:50%;transform:translateX(-50%);top:76px;font-size:18px;background:#06141c99;padding:6px 16px;border-radius:6px;pointer-events:none;z-index:4}
