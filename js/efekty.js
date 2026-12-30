@@ -11,6 +11,22 @@
   const L = globalThis.LOT, $ = id => document.getElementById(id);
   const lista = [['modele', 'Modele 3D'], ['kokpit', 'Kokpit 3D'], ['szum', 'Szum proceduralny'], ['normalne', 'Normal mapy'], ['zlota', 'Złota godzina'], ['chmury', 'Chmury wolumetryczne'], ['plomien', 'Płomień silników'], ['smugi', 'Smugi światła'], ['rozblyski', 'Rozbłyski słońca'], ['roughness', 'Roughness'], ['ao', 'Ambient occlusion'], ['hdri', 'HDRI'], ['cienie', 'Miękkie cienie'], ['odbicia', 'Odbicia planarne'], ['czasteczki', 'Cząsteczki'], ['sss', 'Subsurface scattering'], ['motionblur', 'Motion blur'], ['kolor', 'Color grade']]
     .map(([id, nazwa]) => ({ id, nazwa, efekt: null, chce: false, dziala: false }));
+  /* pod wyłączonym efektem: za co odpowiada i krótki opis */
+  const OPISY = {
+    modele: ['wygląd samolotu, wieży, hangarów i drzew.', 'To szczegółowe modele zrobione przez grafików. Bez nich widać proste bryły, od których gra się zaczęła.'],
+    kokpit: ['wnętrze kabiny, gdy patrzysz z kokpitu (klawisz C).', 'Tablica, ekrany i rama szyby są zbudowane w 3D i można się po nich rozglądać. Bez tego widać tylko nos samolotu, a prędkość i wysokość są wypisane na ekranie.'],
+    szum: ['nierówny, naturalny wygląd trawy, skał, śniegu, asfaltu i blachy.', 'Gra sama losuje drobne plamy i przebarwienia. Bez nich duże powierzchnie są gładkie i jednolite, jak świeżo pomalowane.'],
+    normalne: ['drobne wypukłości i wgłębienia.', 'Światło układa się na nich tak, jakby były prawdziwe, choć kształt jest gładki. Widać to na skałach, trawie, wodzie i łączeniach blach.'],
+    zlota: ['porę tuż przed zachodem słońca.', 'Słońce stoi nisko, światło jest ciepłe, a cienie długie. Bez tego jest zwykły jasny dzień.'],
+    chmury: ['chmury, które mają prawdziwą grubość.', 'Można przez nie przelecieć, rzucają cień na ziemię, a ich brzegi świecą od słońca.'],
+    plomien: ['ogień dopalacza za dyszami.', 'Pojawia się, gdy ciąg przekroczy 75%, i rośnie razem z nim.'],
+    smugi: ['promienie słońca przebijające się przez chmury.', 'Widać je, gdy lecisz w stronę słońca, a chmury zasłaniają część światła.'],
+    rozblyski: ['odblaski, jakie łapie obiektyw kamery.', 'Pojawiają się, gdy patrzysz w słońce, i znikają, gdy coś je zasłoni.'],
+    roughness: ['to, co błyszczy, a co jest matowe.', 'Mokry asfalt i blacha odbijają światło, a trawa i opony nie.'],
+    ao: ['ciemniejsze zakamarki.', 'Pod samolotem, przy podwoziu i przy ścianach budynków dochodzi mniej światła. Bez tego te miejsca są za jasne i rzeczy słabiej trzymają się ziemi.'],
+    hdri: ['światło i odbicia z prawdziwego nieba.', 'Gra bierze je ze zdjęcia nieba dookoła. Najlepiej widać to o złotej godzinie na pasie, blasze i wodzie.'],
+    cienie: ['cienie z miękkim brzegiem.', 'Tuż przy samolocie cień jest ostry, a dalej się rozmywa, jak na żywo. Bez tego brzegi są twarde i schodkowe.'],
+  };
   const KLUCZ = 'symulator-lotu-efekty';
   let gra = null, przed = false, zapis = {};
   try { zapis = JSON.parse(localStorage.getItem(KLUCZ)) || {}; } catch { /* brak zapisu */ }
@@ -23,15 +39,22 @@
     }
     wybierzKrotkie();
   }
+  const pozycje = new Map(), koniecListy = document.createElement('div');   /* wiersze powstają raz, potem zmieniają się tylko zaznaczenia i opisy, więc lista nie skacze */
+  function wiersz(p) {
+    const w = document.createElement('div'), l = document.createElement('label'), c = document.createElement('input'), o = document.createElement('p'), b = document.createElement('b'), tekst = OPISY[p.id];
+    c.type = 'checkbox'; c.dataset.efekt = p.id; o.className = 'opis-efektu'; o.id = 'opis-' + p.id;
+    if (tekst) { b.textContent = 'Odpowiada za: '; const d = document.createElement('span'); d.textContent = tekst[1]; o.append(b, tekst[0], d); c.setAttribute('aria-describedby', o.id); }
+    c.onchange = () => {
+      const ma = c.checked, L1 = $('efekty-lista'), y = w.offsetTop - L1.scrollTop, okno = L1.clientHeight; c.blur(); koniecListy.style.height = 0; E.przelacz(p.id, ma);
+      /* opis zniknął na samym dole: brakujące miejsce zostaje puste, żeby kliknięty wiersz nie uciekł spod myszy */
+      const cel = w.offsetTop - y; if (cel > 0) koniecListy.style.height = Math.max(0, cel + okno - koniecListy.offsetTop) + 'px'; L1.scrollTop = cel;
+    };
+    l.append(c, p.nazwa); w.append(l, o); return { w, c, o, tekst };
+  }
   function rysuj() {
     const gotowe = lista.filter(p => p.efekt);
-    $('efekty-lista').replaceChildren(...gotowe.map(p => {
-      const l = document.createElement('label'), c = document.createElement('input');
-      c.type = 'checkbox'; c.checked = p.chce; c.dataset.efekt = p.id;
-      c.onchange = () => { const ma = c.checked; c.blur(); E.przelacz(p.id, ma); };
-      l.append(c, p.nazwa);
-      return l;
-    }));
+    if (pozycje.size !== gotowe.length) { for (const p of gotowe) if (!pozycje.has(p)) pozycje.set(p, wiersz(p)); $('efekty-lista').replaceChildren(...gotowe.map(p => pozycje.get(p).w), koniecListy); }
+    for (const p of gotowe) { const x = pozycje.get(p); x.c.checked = p.chce; x.o.hidden = p.chce || !x.tekst; }
     $('porownaj').disabled = !gotowe.length;
     $('porownaj').textContent = przed ? 'Widzisz: PRZED (B)' : 'Porównaj przed / po (B)';
     $('efekty-info').textContent = !gotowe.length ? 'Tu będą włączniki kolejnych ulepszeń grafiki.' : przed ? 'Wszystkie efekty chwilowo wyłączone.' : 'Przycisk na chwilę wyłącza wszystkie efekty.';
@@ -72,7 +95,7 @@
     dodaj(id, efekt) { const p = lista.find(p => p.id === id); if (!p) throw new Error('Nieznany efekt: ' + id); p.efekt = efekt; p.chce = zapis[id] ?? true; ustal(); rysuj(); },
     przelacz(id, ma) { const p = lista.find(p => p.id === id); p.chce = ma; zapis[id] = ma; try { localStorage.setItem(KLUCZ, JSON.stringify(zapis)); } catch { /* tryb prywatny */ } ustal(); rysuj(); },
     porownaj() { if (!lista.some(p => p.efekt)) return; przed = !przed; ustal(); rysuj(); },
-    panel() { const t = $('efekty-tresc'); t.hidden = !t.hidden; $('efekty-tytul').setAttribute('aria-expanded', String(!t.hidden)); },
+    panel() { const t = $('efekty-tresc'); t.hidden = !t.hidden; koniecListy.style.height = 0; $('efekty-tytul').setAttribute('aria-expanded', String(!t.hidden)); },
     podlacz(g) { gra = g; g.scena.onAfterRender = budujKrotkie; ustal(); rysuj(); },
     klatka(dt) { for (const p of lista) if (p.dziala && p.efekt.klatka) p.efekt.klatka(gra, dt); L.powierzchnie?.teren?.(); },
   };
