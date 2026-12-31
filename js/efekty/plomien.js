@@ -37,6 +37,7 @@ E+=zn*(vec3(1.,.86,.62)*(exp(-r*3.-t*7.)*1.7+romb*3.2)+vec3(1.,.40,.07)*exp(-r*1
  }
  E=max(E*krok*moc*min(2.3,.4/dysza.y)-.006,0.); vec3 k=(1.-exp(-E))*dzien; float m=max(k.r,max(k.g,k.b));
  gl_FragColor=vec4(k,m*.7);
+#include <film_winieta>
 }`,
     });
     const s = new THREE.Mesh(g, mat); s.name = 'plomien silnikow'; s.visible = false; gra.samolot.obiekt.add(s); return s;

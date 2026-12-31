@@ -36,7 +36,13 @@
 
   /* ---------- wspólny kod shaderów ---------- */
   const g = v => Array.isArray(v) ? `vec3(${v.map(x => x.toFixed(5)).join()})` : `vec3(${lin(v).toArray().map(x => x.toFixed(5)).join()})`;
-  const NIEBO = `uniform vec3 slonce; uniform float zlota;
+  const NIEBO = `
+#ifndef TONE_MAPPING
+uniform float film;
+#undef FILM
+#define FILM (film>.5)
+#endif
+uniform vec3 slonce; uniform float zlota;
 vec3 nieboKolor(vec3 d){
  float y=max(d.y,0.), mu=clamp(dot(d,slonce),-1.,1.);
  if(zlota<.5) return mix(${g(0xb7cfe0)},${g(0x3f7fc0)},pow(y,.55));
@@ -45,8 +51,8 @@ vec3 nieboKolor(vec3 d){
  float m=max(mu,0.); return c+pow(m,10.)*.20*${g(0xffa040)}+pow(m,90.)*.34*${g(0xffc070)}+pow(m,1400.)*1.1*${g(0xffe2ae)};
 }
 /* miękkie jasne miejsca: powyżej 0,7 jasność narasta coraz wolniej, a kolor zostaje */
-vec3 lagodnie(vec3 c){ float m=max(c.r,max(c.g,c.b)); if(zlota<.5||m<.72) return c; float n=.72+.28*(1.-exp(-(m-.72)/.55)); return mix(c*n/m,n*vec3(1.,.90,.70),smoothstep(.85,2.6,m)*.80); }
-vec3 tarcza(vec3 d,vec3 c){ float mu=dot(d,slonce); return zlota<.5?mix(c,vec3(1.,.97,.88),smoothstep(.99955,.9998,mu)):c+smoothstep(.99988,.99996,mu)*vec3(5.,4.2,3.); }
+vec3 lagodnie(vec3 c){ float m=max(c.r,max(c.g,c.b)); if(FILM||zlota<.5||m<.72) return c; float n=.72+.28*(1.-exp(-(m-.72)/.55)); return mix(c*n/m,n*vec3(1.,.90,.70),smoothstep(.85,2.6,m)*.80); }
+vec3 tarcza(vec3 d,vec3 c){ float mu=dot(d,slonce); return zlota<.5?mix(c,FILM?vec3(5.,4.6,3.8):vec3(1.,.97,.88),smoothstep(.99955,.9998,mu)):c+smoothstep(.99988,.99996,mu)*vec3(5.,4.2,3.); }
 `;
   const PROMIEN = `uniform mat4 obrot; uniform vec2 tany; uniform vec3 kam;
 vec3 promien(vec2 uv){ return normalize((obrot*vec4((uv*2.-1.)*tany,-1.,0.)).xyz); }
@@ -110,7 +116,7 @@ void main(){ o=vec4(exp(-cien(sZ)*${(SIG * .22).toFixed(5)}),exp(-cien(sD)*${(SI
   }
 
   /* ---------- wspólne wartości ---------- */
-  const U = { slonce: { value: swiat.kierunekSlonca }, zlota: { value: 0 }, obrot: { value: new M4() }, tany: { value: new THREE.Vector2() }, kam: { value: new V3() }, wiatr: { value: new THREE.Vector2() } };
+  const U = { film: L.film.wl, slonce: { value: swiat.kierunekSlonca }, zlota: { value: 0 }, obrot: { value: new M4() }, tany: { value: new THREE.Vector2() }, kam: { value: new V3() }, wiatr: { value: new THREE.Vector2() } };
   const M = {}, cele = {};
   function zbudujMaterialy() {
     /* 1. odległość terenu (R) i sylwetki samolotu, kokpitu albo dawnych chmur (G) */
@@ -177,13 +183,15 @@ void main(){ vec3 d=promien(uv0); float s=texture(teren,uv0).r; bool brak=s<1.; 
       fragmentShader: `uniform sampler2D chm,smugiT; uniform float saChmury,moc; uniform vec3 kolSmug; uniform vec2 rozm; varying vec3 k; ${NIEBO}
 void main(){ vec3 d=normalize(k); vec2 u=gl_FragCoord.xy/rozm; vec3 c=tarcza(d,nieboKolor(d)); if(saChmury>.5){ vec4 q=texture2D(chm,u); c=c*q.a+q.rgb; } c+=texture2D(smugiT,u).r*moc*kolSmug; gl_FragColor=vec4(lagodnie(c),1.);
 #include <colorspace_fragment>
- gl_FragColor.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.; }` });
+ if(!FILM) gl_FragColor.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
+#include <film>
+}` });
     /* rozbłyski: widoczność słońca sprawdza shader wierzchołków w małym obrazie, więc zanikają płynnie */
     M.flara = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { chm: { value: null }, teren: { value: null }, sl2: { value: new THREE.Vector2() }, jest: { value: 0 }, aspekt: { value: 1 }, saChmury: { value: 0 } },
       vertexShader: `uniform sampler2D chm,teren; uniform vec2 sl2; uniform float jest,aspekt,saChmury; attribute vec4 gdzie; attribute vec3 barwa; varying vec2 q; varying vec3 b; varying float typ;
 void main(){ float w=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996, r=.0035*sqrt(float(i)+.5); vec2 u=sl2+vec2(cos(a)/aspekt,sin(a))*r; vec4 t=textureLod(teren,u,0.); float n=u.x<0.||u.x>1.||u.y<0.||u.y>1.?0.:1.; w+=n*(t.r<1.?1.:0.)*(1.-min(1.,t.g))*(saChmury>.5?textureLod(chm,u,0.).a:1.); }
  w=w/16.*jest; w*=w; vec2 s=sl2*2.-1., brzeg=smoothstep(vec2(1.),vec2(.8),abs(s)); w*=brzeg.x*brzeg.y; q=position.xy; b=barwa*w; typ=gdzie.w; vec2 o=mix(s,-s,gdzie.x*.5)+position.xy*gdzie.yz*vec2(1./aspekt,1.); gl_Position=w<.003?vec4(2.,2.,2.,1.):vec4(o,0.,1.); }`,
-      fragmentShader: 'varying vec2 q; varying vec3 b; varying float typ; void main(){ float r=length(q),a; if(typ<.5){ a=max(0.,1.-r); a*=a*a; } else if(typ<1.5) a=smoothstep(1.,.88,r)*(.35+.65*r*r); else if(typ<2.5) a=smoothstep(.10,0.,abs(r-.86)); else { a=max(0.,1.-abs(q.x)); a=a*a*a*exp(-q.y*q.y*9.); } gl_FragColor=vec4(b*a,1.); }' });
+      fragmentShader: 'varying vec2 q; varying vec3 b; varying float typ; void main(){ float r=length(q),a; if(typ<.5){ a=max(0.,1.-r); a*=a*a; } else if(typ<1.5) a=smoothstep(1.,.88,r)*(.35+.65*r*r); else if(typ<2.5) a=smoothstep(.10,0.,abs(r-.86)); else { a=max(0.,1.-abs(q.x)); a=a*a*a*exp(-q.y*q.y*9.); } gl_FragColor=vec4(b*a,1.);\n#include <film_winieta>\n }' });
   }
 
   /* ---------- obiekty w scenie gry ---------- */
@@ -270,7 +278,7 @@ void main(){ float w=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996, r=.003
     const przed = mat.onBeforeCompile, klucz = mat.customProgramCacheKey.bind(mat);
     mat.onBeforeCompile = function (s, r) {
       przed.call(mat, s, r); Object.assign(s.uniforms, mgla);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform sampler2D mgT; uniform vec3 mgP;\n#include <common>').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n if(gl_FragCoord.z>mgP.z){ vec4 q=texture2D(mgT,gl_FragCoord.xy*mgP.xy); gl_FragColor.rgb=clamp(gl_FragColor.rgb,0.,1.)*q.a+q.rgb; }');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform sampler2D mgT; uniform vec3 mgP;\n#include <common>').replace('#include <dithering_fragment>', 'if(gl_FragCoord.z>mgP.z){ vec4 q=texture2D(mgT,gl_FragCoord.xy*mgP.xy); \n#ifdef TONE_MAPPING\n if(!FILM)\n#endif\n gl_FragColor.rgb=clamp(gl_FragColor.rgb,0.,1.); gl_FragColor.rgb=gl_FragColor.rgb*q.a+q.rgb; }\n#include <dithering_fragment>');
     };
     mat.customProgramCacheKey = () => klucz() + '|mgla'; mat.needsUpdate = true;
   }

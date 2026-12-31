@@ -5,7 +5,7 @@
 
   const renderer = new THREE.WebGLRenderer({ canvas: $('scena'), antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
-  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 0;   /* wzór jest w js/film.js, 0 = wyłączony */
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap;
   const scena = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(60, 1, .8, 45000);
   const swiat = L.zbudujSwiat(scena), samolot = L.zbudujSamolot(), odlamki = L.zbudujOdlamki(scena);
@@ -137,7 +137,7 @@
     klatek++; if (teraz - odKiedy > 500) { gra.fps = klatek * 1000 / (teraz - odKiedy); $('fps').textContent = 'FPS: ' + Math.round(gra.fps); klatek = 0; odKiedy = teraz; }
     requestAnimationFrame(klatka);
   }
-  L.efekty.podlacz(gra);
+  L.efekty.dodaj('kolor', L.film.efekt); L.efekty.podlacz(gra);
   $('b-autorzy').onclick = () => { $('autorzy').hidden = false; $('b-autorzy-zamknij').focus(); };
   $('b-autorzy-zamknij').onclick = () => { $('autorzy').hidden = true; $('b-autorzy').focus(); };
   requestAnimationFrame(klatka);

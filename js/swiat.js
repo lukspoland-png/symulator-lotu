@@ -187,7 +187,7 @@
       side: THREE.BackSide, depthWrite: false, depthTest: false,
       uniforms: { gora: { value: new THREE.Color(0x3f7fc0) }, dol: { value: L.kolorHoryzontu }, slonce: { value: kierunek } },
       vertexShader: 'varying vec3 k; void main(){ k=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'uniform vec3 gora,dol,slonce; varying vec3 k; void main(){ vec3 d=normalize(k); vec3 c=mix(dol,gora,pow(max(d.y,0.),.55)); c=mix(c,vec3(1.,.97,.88),smoothstep(.99955,.9998,dot(d,slonce))); gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}',
+      fragmentShader: 'uniform vec3 gora,dol,slonce; varying vec3 k; void main(){ vec3 d=normalize(k); vec3 c=mix(dol,gora,pow(max(d.y,0.),.55)); c=mix(c,FILM?vec3(5.,4.6,3.8):vec3(1.,.97,.88),smoothstep(.99955,.9998,dot(d,slonce))); gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n#include <film>\n}',
     }));
     s.name = 'niebo'; s.renderOrder = -10; s.frustumCulled = false; return s;
   }

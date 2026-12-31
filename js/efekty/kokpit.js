@@ -128,7 +128,7 @@
     naklej(.155, .1055, 0, -.0755, .0185, EKR.panel, P);
     /* tabliczki na panelach konsol */
     tabliczki.forEach(([M, y], i) => naklej(.07, .0202, -.075, y, .0095, [EKR.opisy[0] + i % 3 * 128, EKR.opisy[1] + (i > 2 ? 37 : 0), 128, 37], M));
-    const ekrany = new THREE.Mesh(THREE.mergeGeometries(ek), new THREE.MeshBasicMaterial({ map: atlas, fog: false })); ekrany.renderOrder = -6; gr.add(ekrany);
+    const ekrany = new THREE.Mesh(THREE.mergeGeometries(ek), new THREE.MeshBasicMaterial({ map: atlas, fog: false, toneMapped: false })); ekrany.renderOrder = -6; gr.add(ekrany);
 
     /* drążek boczny */
     const d = zestaw(); d.dodaj(new THREE.CylinderGeometry(.022, .05, .06, 14).translate(0, .03, 0), K.czern).dodaj(new THREE.CylinderGeometry(.013, .016, .06, 10).translate(0, .08, 0), K.metal);
