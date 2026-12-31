@@ -46,4 +46,4 @@ Dopalacz i zapłon: "Afterburner", autor: TiesWijnen
 
 Szum w kabinie: "R02-20-Inside a Cockpit.wav", autor: craigsmith
   https://freesound.org/s/479495/
-  Zmiany: wycięty równy fragment, wyrównana głośność, pętla bez szwu, zapis MP3.
+  Zmiany: wycięty równy fragment, wyrównana głośność, wyrównane falowanie głośności, pętla bez szwu, zapis MP3.

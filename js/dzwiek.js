@@ -64,7 +64,7 @@
   /* poziomy krótkich dźwięków: [zza samolotu, z kokpitu]; podwozie i klapy w kokpicie są podane względem tego, co tam słychać z silnika (szumKabiny) */
   const POZIOM = { podwozie: [.57, 1.18], stuk: [.35, 1.6], klapy: [.26, 1.1], stukKlap: [.08, .87], opony: [.5, .35], trawa: [.53, .42], uderzenie: [1, 1], alarm: [.5, .5], huk: [1.9, 1.9] };
   /* głośność silnika i powietrza w kokpicie według ucha, 1 = ciąg 45% przy 600 km/h; dopasowana do pomiarów toru */
-  const szumKabiny = (n, v) => { const q = Math.min(2, (v / 1000) ** 2), d = Math.max(0, Math.min(1, (n - .75) / .25)); return Math.sqrt((24.5 * (.3 + .42 * q) ** 2 + 2.3 * plynnie(.1, .85, n) + 5.4 * d) / 5.9); };
+  const szumKabiny = (n, v) => { const q = Math.min(2, (v / 1000) ** 2), d = Math.max(0, Math.min(1, (n - .75) / .25)); return Math.sqrt((24.5 * (.3 + .42 * q) ** 2 + 2.1 * plynnie(.1, .85, n) + 3.8 * d) / 5.9); };
   const KADLUB = 1500, NA_ZEWNATRZ = 4000;   /* do tylu Hz przechodzi szum hydrauliki: przez kadłub do kokpitu i zza samolotu */
   function zbudujTor(ctx, wyjscie, B) {
     const wzm = (v = 0) => { const g = ctx.createGain(); g.gain.value = v; return g; };
@@ -111,14 +111,16 @@
     const fale = t => .5 * Math.sin(t * 1.9 + 1.3 * Math.sin(t * .37)) + .3 * Math.sin(t * 4.7 + 2 * Math.sin(t * .83)) + .2 * Math.sin(t * 9.1 + Math.sin(t * 2.3));
 
     /* silnik 0-1 (z bezwładnością, jak w grze), predkosc km/h, wysokosc m nad ziemią, kokpit tak/nie */
+    /* na pasie trzask dopalacza chowa się w odbiciach od ziemi; w powietrzu zostałby sam i bulgotał,
+       więc po oderwaniu (lot: 0 na ziemi, 1 od 9 m) prawie znika, a jego miejsce zajmuje równy ryk */
     function ustaw({ silnik: n, predkosc: v, wysokosc: h, kokpit: k }, t) {
-      const d = Math.max(0, Math.min(1, (n - .75) / .25)), q = Math.min(2, (v / 1000) ** 2), z = 1 + .07 * fale(t) * (.4 + .6 * n), na = (p, w, c = .07) => p.setTargetAtTime(w, t, c);
+      const d = Math.max(0, Math.min(1, (n - .75) / .25)), q = Math.min(2, (v / 1000) ** 2), lot = plynnie(2.5, 9, h), z = 1 + .07 * fale(t) * (.4 + .6 * n), na = (p, w, c = .07) => p.setTargetAtTime(w, t, c);
       na(W.jalowy.g.gain, (.33 - .17 * plynnie(.2, .9, n)) * (.45 + 1.1 * smak.swist)); W.jalowy.obroty(1 + .38 * n, t);
-      na(W.ciag.g.gain, (.92 * plynnie(.04, .7, n) - .4 * d) * z); W.ciag.obroty(.8 + .3 * n, t);
-      na(W.ryk.g.gain, (.32 * plynnie(.35, .85, n) + .2 * d) * z); W.ryk.obroty(.86 + .2 * n, t);
-      na(W.dopalacz.g.gain, (.1 * plynnie(.5, .9, n) + .5 * d) * z); W.dopalacz.obroty(.92 + .16 * n, t);
-      na(W.grzmot.g.gain, (.1 * plynnie(.3, .8, n) + .2 * d) * z * (.4 + 1.2 * smak.bas)); W.grzmot.obroty(.9 + .22 * n, t);
-      na(W.trzask.g.gain, .95 * d ** .8 * z * smak.trzask * 2); na(W.syk.g.gain, (.02 + .1 * n + .1 * d) * (.4 + 1.2 * smak.swist));
+      na(W.ciag.g.gain, (.92 * plynnie(.04, .7, n) - .4 * d * (1 - .9 * lot)) * z); W.ciag.obroty(.8 + .3 * n, t);
+      na(W.ryk.g.gain, (.32 * plynnie(.35, .85, n) + .2 * d + .2 * d * lot) * z); W.ryk.obroty(.86 + .2 * n, t);
+      na(W.dopalacz.g.gain, (.1 * plynnie(.5, .9, n) + .5 * d * (1 - .3 * lot)) * z); W.dopalacz.obroty(.92 + .16 * n, t);
+      na(W.grzmot.g.gain, (.1 * plynnie(.3, .8, n) + .2 * d + .16 * d * lot) * z * (.4 + 1.2 * smak.bas)); W.grzmot.obroty(.9 + .22 * n, t);
+      na(W.trzask.g.gain, .95 * d ** .8 * z * smak.trzask * 2 * (1 - .92 * lot)); na(W.syk.g.gain, (.02 + .1 * n + .1 * d + .06 * d * lot) * (.4 + 1.2 * smak.swist));
       na(basy.gain, (smak.bas - .5) * 16); na(gory.gain, (smak.swist - .5) * 10);
       const D = 17, droga = Math.sqrt(D * D + 4 * h * h) - D, blisko = 1 / (1 + droga / D);
       na(dZiemia.delayTime, Math.min(.55, (.0006 + droga / 343) * (1 + .22 * fale(t * .7 + 5))), .12); na(gZiemia.gain, h > 260 ? 0 : .36 * blisko * (k ? .4 : 1), .12); na(sucho.gain, 1 - .1 * blisko, .12); na(gEcho.gain, .3 * Math.max(0, 1 - h / 400), .15);
