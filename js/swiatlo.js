@@ -2,6 +2,7 @@
    Oryginał liczy kilka rzeczy dwa razy i trzyma w karcie tyle liczb naraz, że duże shadery (teren, pas) wpadają w wolniejszy tryb.
    Działa tylko tam, gdzie wzór jest dokładnie ten sam: zwykły materiał, jedno słońce, jedno światło nieba, bez mapy otoczenia.
    W każdym innym przypadku zostaje oryginalny kod Three.js.
+   LK_PROSTE = miasto: nawierzchnia i dalekie ściany bez połysku; z LK_SZYBY zostaje odbicie nieba i słońca w szkle.
    LK_BEZMETALU = materiał na pewno bez metalu, LK_MAT = na pewno matowy (teren): odpada wygładzanie ostrego horyzontu w odbiciu.
 
    ŚWIATŁO ZE ZDJĘCIA NIEBA (efekt HDRI, js/efekty/hdri.js): hdWl = 1 zamienia dwukolorowe światło nieba na światło ze zdjęcia.
@@ -51,6 +52,15 @@ IncidentLight directLight;
  DirectionalLightShadow lkC=directionalLightShadows[0];
  directLight.color*=receiveShadow?getShadow(directionalShadowMap[0],lkC.shadowMapSize,lkC.shadowIntensity,lkC.shadowBias,lkC.shadowRadius,vDirectionalShadowCoord[0]):1.;
  #endif
+ #ifdef LK_PROSTE
+ vec3 pS=directLight.direction, pL=directLight.color*saturate(dot(normal,pS)), pD=RECIPROCAL_PI*diffuseColor.rgb;
+ reflectedLight.indirectDiffuse=(hdWl>.5?hdPada(normal):ambientLightColor+mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,.5*dot(normal,hemisphereLights[0].direction)+.5))*pD;
+ #ifdef LK_SZYBY
+ if(lkM>.02){ vec3 pH=normalize(pS+geometryViewDir); float g=1.-saturate(dot(normal,geometryViewDir)), g2=g*g, sz=roughnessFactor, a2=pow4(sz), nh=saturate(dot(normal,pH)), q=1.-nh*nh*(1.-a2); vec3 F=material.specularColorBlended; F+=(1.-F)*g2*g2*g; pD*=1.-lkM; reflectedLight.indirectDiffuse*=1.-lkM;
+  vec3 r=reflect(-geometryViewDir,normal); reflectedLight.indirectSpecular=F*(hdWl>.5?hdOdbicie(r,sz):(ambientLightColor+mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,step(0.,dot(r,hemisphereLights[0].direction))))*RECIPROCAL_PI); reflectedLight.directSpecular=pL*F*(.25*RECIPROCAL_PI*a2/(q*q)); }
+ #endif
+ reflectedLight.directDiffuse=pL*pD;
+ #else
  vec3 S=directLight.direction, H=normalize(S+geometryViewDir); float sz=material.roughness, a=sz*sz, a2=a*a, a1=1.-a2;
  float nv=saturate(dot(normal,geometryViewDir)), nl=saturate(dot(normal,S)), nh=saturate(dot(normal,H)), vh=saturate(dot(geometryViewDir,H));
  vec2 ab=textureLod(dfgLUT,vec2(sz,nv),0.).rg; float E=ab.x+ab.y, f=exp2((-5.55473*vh-6.98316)*vh), d=1.-nh*nh*a1;
@@ -73,6 +83,7 @@ IncidentLight directLight;
  #endif
  reflectedLight.directDiffuse=L*df*(.96-.96*f);
  reflectedLight.indirectDiffuse=pada*df*(1.-Fs-Fm);
+ #endif
 }
 #else
 ${C.lights_fragment_begin}

@@ -43,7 +43,7 @@
   function oplecWszystko() {
     for (const [stary, x] of L.powierzchnie.nowe) oplec(x, !BEZ_ODBIC.has(stary));
     const drzewa = L.znajdz('drzewa: modele'); drzewa?.children.forEach(o => oplec(o.material, false));
-    scena.traverse(o => { if (o.isMesh) for (const x of [o.material].flat()) oplec(x, !BEZ_ODBIC.has(x)); });
+    scena.traverse(o => { if (o.isMesh) for (const x of [o.material].flat()) oplec(x, !BEZ_ODBIC.has(x) && !x.userData.bezOdbic); });
   }
   let licznik = 0;
   function przelacz(tak) { wl = tak; oplecWszystko(); if (tak) swiatlo(); else { swiatlo(); L.chmury?.ustawSwiatlo(L.chmury.wl.zlota); } }

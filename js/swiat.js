@@ -101,7 +101,7 @@
   }
 
   /* drzewa z miejsca, gdzie stoi miasto, znikają (rozmiar zero) i wracają z nim */
-  L.chowajDrzewa = (s, l) => { const w = l.flatMap((t, i) => { if (!t.miasto) return []; const M = new THREE.Matrix4(); s.getMatrixAt(i, M); return [[i, M]]; }), ZERO = new THREE.Matrix4().makeScale(0, 0, 0); if (w.length) T.miasto.drzewa(tak => { for (const [i, M] of w) s.setMatrixAt(i, tak ? ZERO : M); s.instanceMatrix.needsUpdate = true; }); };
+  L.chowajDrzewa = (s, l) => { const w = l.flatMap((t, i) => { if (!t.miasto) return []; const M = new THREE.Matrix4(); s.getMatrixAt(i, M); return [[i, M]]; }), ZERO = new THREE.Matrix4().makeScale(0, 0, 0); if (w.length) T.miasto.drzewa(tak => { for (const [i, M] of w) s.setMatrixAt(i, T.miasto.widac(l[i], tak) ? M : ZERO); s.instanceMatrix.needsUpdate = true; }); };
 
   function zbudujDrzewa() {
     const pien = kolorSiatki(new THREE.CylinderGeometry(.02, .03, .25, 5, 1, true).translate(0, .1, 0), 0x5d4a36);

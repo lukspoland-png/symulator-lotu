@@ -140,7 +140,7 @@
        Brzegi wygładza MSAA: krycie piksela decyduje, ile z czterech próbek zajmuje drzewo, więc daleko drzewa roztapiają się, a nie rozpadają. */
     const matDal = new THREE.MeshPhysicalMaterial({ map: obrazki, side: THREE.DoubleSide, roughness: 1, specularIntensity: 0, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     /* ta sama granica w obu materiałach, więc drzewo jest zawsze dokładnie w jednej wersji */
-    const granica = (mt, warunek) => { mt.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\n if (distance(cameraPosition.xz, instanceMatrix[3].xz) ${warunek} ${GRANICA}.) transformed = vec3(0.);\n#endif`); }; mt.customProgramCacheKey = () => 'las' + warunek; };
+    const granica = (mt, warunek) => { mt.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\n if (distance(cameraPosition.xz, instanceMatrix[3].xz) ${warunek} ${GRANICA}.*min(1.,pow(dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz)*${(1 / 143).toFixed(6)},2.))) transformed = vec3(0.);\n#endif`); }; mt.customProgramCacheKey = () => 'las' + warunek; };
     granica(mat, '>='); granica(matDal, '<');
     /* model z bliska: w pomniejszonych kopiach tekstury cienki pień i brzegi listków spadały pod próg przezroczystości i wypadały. Próg rośnie teraz
        razem z pomniejszeniem, a brzeg wygładza MSAA. */
@@ -152,6 +152,8 @@
       /* korona jest okrągła: środek obrazka patrzy na nas, a boki na boki */
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n transformedNormal = normalize(transformedNormal) + .8 * normalize((viewMatrix * vec4(cameraPosition.x - instanceMatrix[3].x, 0., cameraPosition.z - instanceMatrix[3].z, 0.)).xyz);');
       s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'if (diffuseColor.a < .03) discard; diffuseColor.a = min(1., diffuseColor.a * 1.1);'); };
+    /* drzewa w mieście: te same obrazki, ale prostsze światło, bo jest ich dużo na jednym ekranie */
+    const matMiasto = new THREE.MeshLambertMaterial({ map: obrazki, side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); matMiasto.name = 'drzewa: miejskie'; matMiasto.onBeforeCompile = matDal.onBeforeCompile; matMiasto.customProgramCacheKey = () => 'las-miasto';
     const krzyz = (() => {
       const g = THREE.mergeGeometries([0, Math.PI / 2].map(k => new THREE.PlaneGeometry(.5, 1).translate(0, .5, 0).rotateY(k))), uv = g.attributes.uv, nor = g.attributes.normal, p = g.attributes.position;
       for (let k = 0; k < uv.count; k++) { uv.setXY(k, uv.getX(k) / 4, uv.getY(k) / 2); const n = new V3(p.getX(k) * .5, .06, p.getZ(k) * .5).normalize(); nor.setXYZ(k, n.x, n.y, n.z); }
@@ -160,20 +162,20 @@
     /* liściaste (złote) rzadziej niż iglaste */
     const zlote = new Set([1, 4]), iglaste = wzory.map((_, i) => i).filter(i => !zlote.has(i));
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), os = new V3(0, 1, 0), poz = new V3(), sk = new V3();
-    const spis = T.drzewa.map((t, n) => { const l = T.los(n, 77); return { x: t.x, z: t.z, w: l < .12 ? (l < .06 ? 1 : 4) : iglaste[Math.floor(T.los(n, 78) * iglaste.length)], M: M.compose(poz.set(t.x, t.y - .3, t.z), q.setFromAxisAngle(os, t.o * 6.28), sk.set(t.w, t.w, t.w)).clone() }; });
-    const pola = new Map(); for (const t of spis) { const k = [Math.floor(t.x / 4000), Math.floor(t.z / 4000)].join(); pola.has(k) ? pola.get(k).push(t) : pola.set(k, [t]); }
-    for (const l of pola.values()) { const g = new THREE.BufferGeometry().setIndex(krzyz.index), kafel = new Float32Array(l.length * 2); for (const [n, a] of Object.entries(krzyz.attributes)) g.setAttribute(n, a); g.setAttribute('kafel', new THREE.InstancedBufferAttribute(kafel, 2)); const s = new THREE.InstancedMesh(g, matDal, l.length); l.forEach((t, i) => { s.setMatrixAt(i, t.M); kafel[i * 2] = t.w % 4 / 4; kafel[i * 2 + 1] = (t.w >> 2) / 2; }); s.computeBoundingSphere(); grupa.add(s); }
+    const spis = T.drzewa.map((t, n) => { const l = T.los(n, 77); return { d: t, x: t.x, z: t.z, w: l < .12 ? (l < .06 ? 1 : 4) : iglaste[Math.floor(T.los(n, 78) * iglaste.length)], M: M.compose(poz.set(t.x, t.y - .3, t.z), q.setFromAxisAngle(os, t.o * 6.28), sk.set(t.w, t.w, t.w)).clone() }; });
+    const pola = new Map(); for (const t of spis) { const k = [Math.floor(t.x / 4000), Math.floor(t.z / 4000), ...(t.d.miasto === 'tylko' ? ['m'] : [])].join(); pola.has(k) ? pola.get(k).push(t) : pola.set(k, [t]); }
+    for (const l of pola.values()) { const g = new THREE.BufferGeometry().setIndex(krzyz.index), kafel = new Float32Array(l.length * 2); for (const [n, a] of Object.entries(krzyz.attributes)) g.setAttribute(n, a); g.setAttribute('kafel', new THREE.InstancedBufferAttribute(kafel, 2)); const s = new THREE.InstancedMesh(g, l[0].d.miasto === 'tylko' ? matMiasto : matDal, l.length); l.forEach((t, i) => { s.setMatrixAt(i, t.M); kafel[i * 2] = t.w % 4 / 4; kafel[i * 2 + 1] = (t.w >> 2) / 2; }); s.computeBoundingSphere(); grupa.add(s); }
     const blisko = wzory.map((g, i) => { const s = new THREE.InstancedMesh(g, mat, Math.max(1, spis.filter(t => t.w === i).length)); s.count = 0; s.castShadow = true; s.frustumCulled = false; s.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grupa.add(s); return s; });
     const srodek = new V3(1e9, 0, 0);
     /* drzewa z miejsca, gdzie stoi miasto, znikają (rozmiar zero) i wracają */
-    { const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), wM = []; let nr = 0; for (const l of pola.values()) { const s = grupa.children[nr++]; l.forEach((t, i) => { if (T.drzewa[spis.indexOf(t)].miasto) wM.push({ t, s, i, M: t.M }); }); }
-      T.miasto.drzewa(tak => { for (const w of wM) { w.t.M = tak ? ZERO : w.M; w.s.setMatrixAt(w.i, w.t.M); w.s.instanceMatrix.needsUpdate = true; } srodek.x = 1e9; }); }
+    { const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), wM = []; let nr = 0; for (const l of pola.values()) { const s = grupa.children[nr++]; l.forEach((t, i) => { if (t.d.miasto) wM.push({ t, s, i, M: t.M }); }); }
+      T.miasto.drzewa(tak => { for (const w of wM) { w.t.M = T.miasto.widac(w.t.d, tak) ? w.M : ZERO; w.s.setMatrixAt(w.i, w.t.M); w.s.instanceMatrix.needsUpdate = true; } srodek.x = 1e9; }); }
     return {
       grupa,
       klatka(kam) {
         if (Math.hypot(kam.x - srodek.x, kam.z - srodek.z) < ZAPAS * .8) return;
         srodek.copy(kam); const ile = blisko.map(() => 0), R2 = (GRANICA + ZAPAS) ** 2;
-        for (const t of spis) if ((t.x - kam.x) ** 2 + (t.z - kam.z) ** 2 < R2) blisko[t.w].setMatrixAt(ile[t.w]++, t.M);
+        for (const t of spis) if ((t.x - kam.x) ** 2 + (t.z - kam.z) ** 2 < (t.d.w < 12 ? (GRANICA * (t.d.w * t.d.w / 143) ** 2 + ZAPAS) ** 2 : R2)) blisko[t.w].setMatrixAt(ile[t.w]++, t.M);
         blisko.forEach((s, i) => { s.count = ile[i]; s.visible = ile[i] > 0; s.instanceMatrix.clearUpdateRanges(); s.instanceMatrix.addUpdateRange(0, ile[i] * 16); s.instanceMatrix.needsUpdate = true; });
       },
     };
@@ -209,7 +211,8 @@
     for (const t of tekstury) { t.anisotropy = ostrosc; gra.renderer.initTexture(t); }
 
     /* wszystko trafia do sceny od razu, a przełącznik tylko pokazuje i chowa */
-    gra.samolot.obiekt.add(jet.gr); gra.scena.add(lot, drz.grupa);
+    /* w czasie wczytywania są schowane: narysowane przed końcem przygotowań budowałyby swoje shadery dwa razy, po kolei */
+    gra.samolot.obiekt.add(jet.gr); gra.scena.add(lot, drz.grupa); jet.gr.visible = lot.visible = drz.grupa.visible = false;
     if (L.ao) { await skrypt('zaciemnienie'); L.ao.modele(jet.gr, lot, globalThis.LOT_MODELE.zaciemnienie); delete globalThis.LOT_MODELE.zaciemnienie; jet.odswiez(); }
     const gl = glebia(gra); gl.dodajJet(jet); gl.dodaj(lot); if (L.kokpit3d) gl.dodaj(L.kokpit3d.grupa);
     const kameraBryl = gra.samolot.kameraZa.clone(), kameraModelu = new V3(0, 4.9, 23.5);   /* większy samolot, kamera trochę dalej */
@@ -219,12 +222,14 @@
       gra.samolot.gotowy = tak ? jet : null; gra.samolot.oko.copy(tak ? jet.oko : gra.samolot.okoBryl); gra.samolot.kameraZa.copy(tak ? kameraModelu : kameraBryl);
       T.przeszkodyModeli(tak);
     };
-    pokaz(true); drz.klatka(gra.kamera.position); L.cienie?.oplecWszystko(); L.roughness?.oplecWszystko(); L.ao?.oplecWszystko(); L.chmury?.oplecWszystko(); await Promise.all([L.hdri?.gotowe, L.miasto?.gotowe]); L.hdri?.oplecWszystko(); await gra.renderer.compileAsync(gra.scena, gra.kamera); pokaz(false);
+    await Promise.all([L.hdri?.gotowe, L.miasto?.gotowe]);
+    pokaz(true); drz.klatka(gra.kamera.position); L.cienie?.oplecWszystko(); L.roughness?.oplecWszystko(); L.ao?.oplecWszystko(); L.chmury?.oplecWszystko(); L.hdri?.oplecWszystko(); if (L.miasto) L.miasto.grupa.visible = true;
+    const budowa = gra.renderer.compileAsync(gra.scena, gra.kamera); pokaz(false); if (L.miasto) L.miasto.grupa.visible = false; await budowa;   /* karta buduje wszystkie naraz, w tym czasie rysuje się samo menu */
     gra.renderer.shadowMap.needsUpdate = true;   /* dawne cienie raz na zapas, żeby ich pierwsze włączenie nie przycięło gry */
     L.efekty.dodaj('modele', { wlacz() { pokaz(true); }, wylacz() { pokaz(false); }, klatka(g) { drz.klatka(g.kamera.position); gl.klatka(); } });
   }
 
   guziki.forEach(g => { g.disabled = true; }); napis.textContent = 'Wczytuję modele…';
   przygotuj().then(() => { napis.textContent = ''; }, e => { console.error(e); napis.textContent = 'Nie udało się wczytać modeli, gra działa na prostych bryłach.'; })
-    .finally(() => { guziki.forEach(g => { g.disabled = false; }); });
+    .finally(() => { L.miasto?.odslon(); guziki.forEach(g => { g.disabled = false; }); });
 })();

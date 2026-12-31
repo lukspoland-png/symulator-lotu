@@ -38,7 +38,7 @@ Pobierz pliki i otwórz `index.html` w przeglądarce. Internet nie jest potrzebn
 
 Wszystkie są na licencji [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pl) i zostały zmienione na potrzeby gry. Lista zmian jest w [modele/AUTORZY-MODELI.txt](modele/AUTORZY-MODELI.txt). Autorzy modeli nie są związani z tą grą i jej nie polecają.
 
-Elewacje, ulice i dachy miasta: ambientCG.com (CC0).
+Elewacje miasta to zdjęcia prawdziwych ścian (CC0 i CC BY). Dwie wymagają podpisu: [Fassade ZDF-Hochhaus Mainz-Lerchenberg](https://commons.wikimedia.org/wiki/File:Fassade_ZDF-Hochhaus_Mainz-Lerchenberg_20211105_HOF07810_20221208000188.jpg), autor: PantheraLeo1359531, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pl), oraz [Arabella Hochhaus Munich Facade](https://commons.wikimedia.org/wiki/File:Arabella_Hochhaus_Munich_Facade.jpg), autor: Rob Oo, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/deed.pl). Obie wykadrowane i ze zmienionymi kolorami. Pełna lista jest w tym samym pliku.
 
 - Odrzutowiec: [F22 Raptor FREE](https://sketchfab.com/3d-models/f22-raptor-free-2a64abf0866a405c865466c7642ca689), autor: NLM
 - Wieża: [Air Traffic Control Tower](https://sketchfab.com/3d-models/air-traffic-control-tower-84f215391662453680e646649d42b264), autor: abass20

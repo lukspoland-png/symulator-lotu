@@ -48,8 +48,25 @@ Szum w kabinie: "R02-20-Inside a Cockpit.wav", autor: craigsmith
   https://freesound.org/s/479495/
   Zmiany: wycięty równy fragment, wyrównana głośność, wyrównane falowanie głośności, pętla bez szwu, zapis MP3.
 
-ELEWACJE, ULICE I DACHY MIASTA: ambientCG.com, licencja CC0 1.0
+ELEWACJE I DACHY MIASTA
+
+Elewacja z brązowym szkłem: "Fassade ZDF-Hochhaus Mainz-Lerchenberg 20211105 HOF07810", autor: PantheraLeo1359531, licencja CC BY 4.0
+  https://commons.wikimedia.org/wiki/File:Fassade_ZDF-Hochhaus_Mainz-Lerchenberg_20211105_HOF07810_20221208000188.jpg
+  Licencja: https://creativecommons.org/licenses/by/4.0/
+
+Elewacja z balkonami: "Arabella Hochhaus Munich Facade", autor: Rob Oo, licencja CC BY 2.0
+  https://commons.wikimedia.org/wiki/File:Arabella_Hochhaus_Munich_Facade.jpg
+  Licencja: https://creativecommons.org/licenses/by/2.0/
+
+Pozostałe na licencji CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/):
+  "Free Urban Textures", autor: Scouser (11 elewacji)
+  https://opengameart.org/content/free-urban-textures-buildings-apartments-shop-fronts
+  Wilfredo Rodriguez (Wilfredor)
+  https://commons.wikimedia.org/wiki/File:Building_in_Paulista_Avenue_09.jpg
+  https://commons.wikimedia.org/wiki/File:Torre_Am%C3%A9rica,_Caracas,_Venezuela.jpg
+  "Window columns", autor: Dmitri Popov
+  https://commons.wikimedia.org/wiki/File:Window_columns_(Unsplash).jpg
+  ambientCG.com: Facade001, Facade002, Facade006, Concrete034
   https://ambientcg.com
-  Licencja: https://creativecommons.org/publicdomain/zero/1.0/
-  Użyte: Facade001, 002, 005, 006, 015, 018A, 018B, 019A, 019B, 021C, 022C, 023C, 025C, Road007, Road012A, PavingStones128, Concrete034
-  Zmiany: obrazy zmniejszone, zgaszone okna w kolorze, osobna mapa światła w oknach, zapis WebP. Kształty budynków i układ ulic tworzy sama gra.
+
+Zmiany we wszystkich: wycięte i wyprostowane fragmenty, zmienione kolory, osobna maska szyb, zapis WebP. Kształty budynków, ulice i parki tworzy sama gra.
