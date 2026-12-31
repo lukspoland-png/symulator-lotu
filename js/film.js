@@ -12,12 +12,12 @@ vec3 CustomToneMapping(vec3 c){ return c; }
 /* jasność winiety: środek 1, rogi 0,83 */
 float filmWinieta(uint k){ vec2 r=gl_FragCoord.xy*(vec2(k&1023u,(k>>10u)&1023u)*(1./524288.))-.5; float q=dot(r,r); return 1.-.68*q*q; }
 vec3 filmKolor(vec3 c){
- uint k=uint(toneMappingExposure); float l=min(dot(c,vec3(.309,.608,.113)),1.); vec3 b=vec3(1.,.96,.87); vec2 s=vec2(.0515,-.0979); vec4 a=vec4(1.6611,-5.2222,6.1111,1.3611);
- if((k&1048576u)==0u){ b=vec3(1.); s*=.25; a=vec4(13.36667,-38.66667,30.,13.06667); }   /* dzień: biel bez odcienia, przesunięcie barw cztery razy słabsze, światła szybciej dochodzą do bieli, żeby chmury i śnieg nie szarzały */
- /* łagodny kontrast; przy samej czerni i bieli nachylenie zostaje; do tego światła cieplej, cienie chłodniej */
- float f=1.03+.7725*l*(1.-l)*(l-.36); c.rb*=f+s*(clamp(l*2.1-.34,0.,1.)-.66); c.g*=f;
- /* światła: od 0,7 narastają coraz wolniej, odcień zostaje, a najjaśniejsze bieleją, o złotej godzinie do ciepłej bieli */
- float m=max(c.r,max(c.g,c.b)); if(m>.7){ float w=m*(a.y+m*a.z), n=(w+a.w)/(w+a.x); c=mix(c*(n/m),n*b,clamp(m*1.05-.98,0.,.85)); }
+ uint k=uint(toneMappingExposure); float l=min(dot(c,vec3(.309,.608,.113)),1.); vec3 b=vec3(1.,.96,.87), t=vec3(.36,1.03,.7); vec2 s=vec2(.0515,-.0979); vec4 a=vec4(1.6611,-5.2222,6.1111,1.3611);
+ if((k&1048576u)==0u){ b=vec3(1.); s*=.25; t=vec3(.6,1.02,.85); a=vec4(38.68333,-95.33333,60.,38.53333); }   /* dzień: biel bez odcienia, przesunięcie barw cztery razy słabsze, środek kontrastu wyżej (0,6), a światła zaginają się dopiero od 0,85, żeby chmury i śnieg były białe i nie płaskie */
+ /* t: środek kontrastu, podstawa, próg świateł; łagodny kontrast; przy samej czerni i bieli nachylenie zostaje; do tego światła cieplej, cienie chłodniej */
+ float f=t.y+.7725*l*(1.-l)*(l-t.x); c.rb*=f+s*(clamp(l*2.1-.34,0.,1.)-.66); c.g*=f;
+ /* światła: od progu (złota godzina 0,7, dzień 0,85) narastają coraz wolniej, odcień zostaje, a najjaśniejsze bieleją, o złotej godzinie do ciepłej bieli */
+ float m=max(c.r,max(c.g,c.b)); if(m>t.z){ float w=m*(a.y+m*a.z), n=(w+a.w)/(w+a.x); c=mix(c*(n/m),n*b,clamp(m*1.05-.98,0.,.85)); }
  /* ziarno: co klatkę inne, od -1,5 do 1,5 na 255 */
  vec2 p=fract(gl_FragCoord.xy*vec2(.1031,.113)+float(k>>21u)*vec2(.618,.367)); p+=dot(p,p.yx+33.33);
  return c*filmWinieta(k)+(fract(p.x*p.y)-.5)*(3./255.);
