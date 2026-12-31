@@ -85,7 +85,7 @@
     if (k3) k3.traverse(o => { if (o.isMesh && o.material.isMeshLambertMaterial) dodaj(mapy.K, o, o.geometry); });
     const budynki = []; if (lot && jest) lot.traverse(o => { if (o.isMesh) budynki.push(o); }); swiat.lotnisko.traverse(o => { if (o.isMesh && o.castShadow && !(jest && swiat.lotnisko.userData.zamienne.includes(o))) budynki.push(o); });
     for (const o of budynki) dodaj(mapy.C, o, o.userData.pelna || o.geometry);
-    if (L.miasto) { const o = L.miasto.budynki; dodaj(mapy.M, o, o.geometry); L.kawalkami(mapy.M.lista[0].k, o.userData.kawalki); }
+    if (L.miasto) { const o = L.miasto.budynki; dodaj(mapy.M, o, o.geometry); L.kawalkami(mapy.M.lista[0].k, o.userData.kawalki, k => !k.poziom); }
     if (las && jest) las.children.forEach(o => { if (o.castShadow) dodaj(mapy.T, o, o.geometry, matDrzew || (matDrzew = rzucajacy(o.material.map))); }); else for (const o of swiat.drzewa.children) dodaj(mapy.T, o, o.geometry);
   }
   let matDrzew = null;

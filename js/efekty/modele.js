@@ -152,8 +152,9 @@
       /* korona jest okrągła: środek obrazka patrzy na nas, a boki na boki */
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n transformedNormal = normalize(transformedNormal) + .8 * normalize((viewMatrix * vec4(cameraPosition.x - instanceMatrix[3].x, 0., cameraPosition.z - instanceMatrix[3].z, 0.)).xyz);');
       s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'if (diffuseColor.a < .03) discard; diffuseColor.a = min(1., diffuseColor.a * 1.1);'); };
-    /* drzewa w mieście: te same obrazki, ale prostsze światło, bo jest ich dużo na jednym ekranie */
-    const matMiasto = new THREE.MeshLambertMaterial({ map: obrazki, side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); matMiasto.name = 'drzewa: miejskie'; matMiasto.onBeforeCompile = matDal.onBeforeCompile; matMiasto.customProgramCacheKey = () => 'las-miasto';
+    /* drzewa w mieście: te same obrazki, ale prostsze światło, bo jest ich dużo na jednym ekranie; z daleka maleją do zera, zanim przestaną być rysowane */
+    const ZNIKA = 3900;
+    const matMiasto = new THREE.MeshLambertMaterial({ map: obrazki, side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); matMiasto.name = 'drzewa: miejskie'; const dalekie = matDal.onBeforeCompile; matMiasto.onBeforeCompile = (s, r) => { dalekie(s, r); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed *= 1.-smoothstep(${ZNIKA - 900}.,${ZNIKA}.,distance(cameraPosition.xz,instanceMatrix[3].xz));`); }; matMiasto.customProgramCacheKey = () => 'las-miasto';
     const krzyz = (() => {
       const g = THREE.mergeGeometries([0, Math.PI / 2].map(k => new THREE.PlaneGeometry(.5, 1).translate(0, .5, 0).rotateY(k))), uv = g.attributes.uv, nor = g.attributes.normal, p = g.attributes.position;
       for (let k = 0; k < uv.count; k++) { uv.setXY(k, uv.getX(k) / 4, uv.getY(k) / 2); const n = new V3(p.getX(k) * .5, .06, p.getZ(k) * .5).normalize(); nor.setXYZ(k, n.x, n.y, n.z); }
@@ -163,8 +164,9 @@
     const zlote = new Set([1, 4]), iglaste = wzory.map((_, i) => i).filter(i => !zlote.has(i));
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), os = new V3(0, 1, 0), poz = new V3(), sk = new V3();
     const spis = T.drzewa.map((t, n) => { const l = T.los(n, 77); return { d: t, x: t.x, z: t.z, w: l < .12 ? (l < .06 ? 1 : 4) : iglaste[Math.floor(T.los(n, 78) * iglaste.length)], M: M.compose(poz.set(t.x, t.y - .3, t.z), q.setFromAxisAngle(os, t.o * 6.28), sk.set(t.w, t.w, t.w)).clone() }; });
-    const pola = new Map(); for (const t of spis) { const k = [Math.floor(t.x / 4000), Math.floor(t.z / 4000), ...(t.d.miasto === 'tylko' ? ['m'] : [])].join(); pola.has(k) ? pola.get(k).push(t) : pola.set(k, [t]); }
+    const pola = new Map(); for (const t of spis) { const m = t.d.miasto === 'tylko', B = m ? 1250 : 4000, k = [Math.floor(t.x / B), Math.floor(t.z / B), ...(m ? ['m'] : [])].join(); pola.has(k) ? pola.get(k).push(t) : pola.set(k, [t]); }
     for (const l of pola.values()) { const g = new THREE.BufferGeometry().setIndex(krzyz.index), kafel = new Float32Array(l.length * 2); for (const [n, a] of Object.entries(krzyz.attributes)) g.setAttribute(n, a); g.setAttribute('kafel', new THREE.InstancedBufferAttribute(kafel, 2)); const s = new THREE.InstancedMesh(g, l[0].d.miasto === 'tylko' ? matMiasto : matDal, l.length); l.forEach((t, i) => { s.setMatrixAt(i, t.M); kafel[i * 2] = t.w % 4 / 4; kafel[i * 2 + 1] = (t.w >> 2) / 2; }); s.computeBoundingSphere(); grupa.add(s); }
+    const miejskie = grupa.children.filter(s => s.material === matMiasto);
     const blisko = wzory.map((g, i) => { const s = new THREE.InstancedMesh(g, mat, Math.max(1, spis.filter(t => t.w === i).length)); s.count = 0; s.castShadow = true; s.frustumCulled = false; s.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grupa.add(s); return s; });
     const srodek = new V3(1e9, 0, 0);
     /* drzewa z miejsca, gdzie stoi miasto, znikają (rozmiar zero) i wracają */
@@ -173,6 +175,7 @@
     return {
       grupa,
       klatka(kam) {
+        for (const s of miejskie) { const c = s.boundingSphere; s.visible = T.miasto.wl && Math.hypot(kam.x - c.center.x, kam.z - c.center.z) - c.radius < ZNIKA; }
         if (Math.hypot(kam.x - srodek.x, kam.z - srodek.z) < ZAPAS * .8) return;
         srodek.copy(kam); const ile = blisko.map(() => 0), R2 = (GRANICA + ZAPAS) ** 2;
         for (const t of spis) if ((t.x - kam.x) ** 2 + (t.z - kam.z) ** 2 < (t.d.w < 12 ? (GRANICA * (t.d.w * t.d.w / 143) ** 2 + ZAPAS) ** 2 : R2)) blisko[t.w].setMatrixAt(ile[t.w]++, t.M);

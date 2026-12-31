@@ -37,35 +37,46 @@
   })().catch(e => { console.error(e); });
 
   /* ---------- siatka budynków ---------- */
+  const obrysy = (p, d) => { const a = p.a - d, g = p.b - d, c = p.c && Math.max(.1, p.c - d * .586); return c ? [[a, -g + c], [a, g - c], [a - c, g], [c - a, g], [-a, g - c], [-a, c - g], [c - a, -g], [a - c, -g]] : [[a, -g], [a, g], [-a, g], [-a, -g]]; };
   function bryly() {
     const poz = [], nor = [], uv = [], kol = [], dol = [], ind = [], kawalki = [], pola = new Map(), PAPY = [[.13, .13, .135], [.30, .29, .27], [.56, .56, .55], [.27, .165, .13], [.21, .215, .22]];
     for (const b of M.budynki) { const k = Math.floor((b.min[0] + b.max[0]) / 2 / 320) + ',' + Math.floor((b.min[1] + b.max[1]) / 2 / 320); pola.has(k) ? pola.get(k).push(b) : pola.set(k, [b]); }
     /* drobiazgi (murki attyk od środka, urządzenia na dachach) idą osobno: daleko są mniejsze od piksela, a kosztowałyby jak duże ściany */
-    let podstawa = 0, P = null, drobne = [];
+    let podstawa = 0, P = null, drobne = [], poziom = 0;
     /* wierzchołek w układzie części: obrót potrzebny jest tylko budynkom przy ukośnej ulicy */
     const w = (x, y, z, n, u, v, c, e) => { poz.push(P.x + x * P.kx - z * P.kz, y, P.z + x * P.kz + z * P.kx); nor.push(n[0] * P.kx - n[2] * P.kz, n[1], n[0] * P.kz + n[2] * P.kx); uv.push(u, v); kol.push(...c.map(q => Math.min(255, Math.round(q / 1.7 * 255))), e); dol.push(podstawa); return poz.length / 3 - 1; };
-    for (const l of pola.values()) {
+    /* Każdy kawałek miasta jest w trzech wersjach. 0: wszystko. 1 (od DALEJ metrów): bez podziałów na kafle i murków. 2 (od DALEKO): jedna płaszczyzna na ścianę.
+       Osobno są same bryły (bez kolorów) do przejść pomocniczych; ich ściany leżą dokładnie w tych samych płaszczyznach. */
+    const pB = [], iB = [], kB = []; let koniec0 = 0;
+    for (poziom = 0; poziom < 3; poziom++) { for (const l of pola.values()) {
       const start = ind.length; drobne = []; const min = new V3(1e9, -1, 1e9), max = new V3(-1e9, 0, -1e9);
       for (const b of l) { min.min({ x: b.min[0], y: -1, z: b.min[1] }); max.max({ x: b.max[0], y: b.h, z: b.max[1] }); b.czesci.forEach((p, nr) => czesc(b, p, b.n * 9 + nr)); }
-      kawalki.push({ start, ile: ind.length - start, min, max }); if (drobne.length) { kawalki.push({ start: ind.length, ile: drobne.length, min, max, drobne: true }); for (const i of drobne) ind.push(i); }
+      l.pudlo = { min, max }; kawalki.push({ start, ile: ind.length - start, min, max, poziom }); if (drobne.length) { kawalki.push({ start: ind.length, ile: drobne.length, min, max, drobne: true }); for (const i of drobne) ind.push(i); }
+    } if (!poziom) koniec0 = ind.length; }
+    for (const l of pola.values()) { const start = iB.length; for (const b of l) for (const p of b.czesci) if (!p.drobna) bryla(p); const { min, max } = l.pudlo; kB.push({ start, ile: iB.length - start, min, max }); }
+    function bryla(p) {
+      const mur = p.e < DACH, spod = p.y0 ? p.y0 - (mur ? MUREK + .1 : 0) : -1.2, ob = obrysy(p, p.t === 1 ? 0 : .25), n = ob.length, w = (x, y, z) => { const s = y === spod ? 1 : p.t; pB.push(p.x + (x * p.kx - z * p.kz) * s, y, p.z + (x * p.kz + z * p.kx) * s); return pB.length / 3 - 1; };
+      const d = ob.map(([x, z]) => w(x, spod, z)), g = ob.map(([x, z]) => w(x, p.y1, z)); for (let i = 0; i < n; i++) { const j = (i + 1) % n; iB.push(d[i], g[i], d[j], d[j], g[i], g[j]); }
+      const od = pB.length / 3, yd = p.y1 - (mur ? MUREK : 0); for (const [x, z] of obrysy(p, mur ? .45 : 0)) { pB.push(p.x + (x * p.kx - z * p.kz) * p.t, yd, p.z + (x * p.kz + z * p.kx) * p.t); } for (let i = 2; i < n; i++) iB.push(od, od + i, od + i - 1);
     }
     function czesc(b, p, los0) {
+      if (poziom && p.drobna) return;
       /* pięć rodzajów pokrycia: ciemna papa, żwir, jasna membrana, czerwonawe, szare */
       const dachu = PAPY[Math.min(4, Math.floor(T.los(b.n, 90) * 5.4))]; nadb = dachu.map(q => q * .62 + .03); podstawa = p.y0; P = p; const W = p.e < DACH ? WARSTWY[p.e] : null, H = p.y1 - p.y0, spod = p.y0 ? p.y0 - (W ? MUREK + .1 : 0) : -1.2;
-      const obrys = d => { const a = p.a - d, g = p.b - d, c = p.c && Math.max(.1, p.c - d * .586); return c ? [[a, -g + c], [a, g - c], [a - c, g], [c - a, g], [-a, g - c], [-a, c - g], [c - a, -g], [a - c, -g]] : [[a, -g], [a, g], [-a, g], [-a, -g]]; }, ob = obrys(0);
+      const obrys = d => obrysy(p, d), ob = obrys(0);
       /* ściana od dołu: wyższy parter z witrynami, piętra, ciemne pasy pięter technicznych, na górze attyka */
       let pasy = [[p.y0, p.y1, p.e]];
-      if (W) {
+      if (W && poziom < 2) {
         pasy = []; let y = p.y0; const g = p.y1 - MUREK; if (!p.y0) { y = b.rodzaj === 'niski' ? 4.2 : 5; pasy.push([0, y, PARTER]); }
-        for (const t of b.techniczne) if (t > y + 8 && t + 4.2 < g - 8) { pasy.push([y, t, p.e], [t, t + 4.2, ZALUZJE]); y = t + 4.2; } pasy.push([y, g, p.e], [g, p.y1, DACH]);
+        for (const t of b.techniczne) if (t > y + 8 && t + 4.2 < g - 8) { pasy.push([y, t, p.e], [t, t + 4.2, ZALUZJE]); y = t + 4.2; } if (poziom) pasy.push([y, p.y1, p.e]); else pasy.push([y, g, p.e], [g, p.y1, DACH]);
       }
       const muru = b.kolor.map(q => q * .34), ciemny = [.30, .305, .315], blacha = [.95, .96, .98], barwaE = e => e === DACH ? (p.e === DACH ? nadb : muru) : e === ZALUZJE ? (p.e === ZALUZJE ? blacha : ciemny) : b.kolor;
       ob.forEach(([x0, z0], i) => {
         const [x1, z1] = ob[(i + 1) % ob.length], dl = Math.hypot(x1 - x0, z1 - z0), nach = (1 - p.t) * Math.abs(x0 * (z1 - z0) - z0 * (x1 - x0)) / dl / H, m = Math.hypot(1, nach), n = [(z1 - z0) / dl / m, nach / m, -(x1 - x0) / dl / m];
         for (const [ya, yb, e] of pasy) { const barwa = barwaE(e);
-          const E = e < DACH ? WARSTWY[e] : null, pieter = E && Math.max(1, Math.round((yb - ya) / (E.wys / E.pieter))), kolumn = E && Math.max(1, Math.round(dl / (E.szer / E.kolumn))), du = E ? Math.floor(T.los(los0, 40 + i) * E.kolumn) : 0, dv = E ? Math.floor(T.los(los0, 50) * E.pieter) : 0, ile0 = p.t === 1 ? 1 : Math.max(1, Math.round((yb - ya) / H * 12));
+          const E = e < DACH ? WARSTWY[e] : null, pieter = E && Math.max(1, Math.round((yb - ya) / (E.wys / E.pieter))), kolumn = E && Math.max(1, Math.round(dl / (E.szer / E.kolumn))), du = E ? Math.floor(T.los(los0, 40 + i) * E.kolumn) : 0, dv = E ? Math.floor(T.los(los0, 50) * E.pieter) : 0, ile0 = p.t === 1 ? 1 : Math.max(1, Math.round((yb - ya) / H * (poziom ? 4 : 12)));
           /* ściana dzieli się też na granicach kafli: każdy kafel w górę zaczyna się od innej kolumny, więc na wieży nie powtarza się ten sam wzór */
-          const progi = Array.from({ length: ile0 + 1 }, (_, k) => k / ile0); if (E?.przesuw) for (let q = E.pieter - dv; q < pieter; q += E.pieter) if (!progi.some(f => Math.abs(f - q / pieter) < 1e-6)) progi.push(q / pieter); progi.sort((a, b) => a - b);
+          const progi = Array.from({ length: ile0 + 1 }, (_, k) => k / ile0); if (E?.przesuw && !poziom) for (let q = E.pieter - dv; q < pieter; q += E.pieter) if (!progi.some(f => Math.abs(f - q / pieter) < 1e-6)) progi.push(q / pieter); progi.sort((a, b) => a - b);
           for (let i0 = 0; i0 + 1 < progi.length; i0++) { let pop = null; const prz = E?.przesuw ? Math.floor(T.los(los0 * 3 + i, 60 + Math.floor((dv + pieter * (progi[i0] + progi[i0 + 1]) / 2) / E.pieter)) * E.kolumn) : 0;
           for (const f of [progi[i0], progi[i0 + 1]]) {
             const k = f, y = ya + (yb - ya) * f, s = 1 + (p.t - 1) * (y - p.y0) / H, Y = !k && ya === p.y0 ? spod : y, [ku, kv] = e === PARTER ? [Math.max(1, Math.round(dl / 6)) / 2 / dl, 1 / (yb - ya)] : e === ZALUZJE ? [1 / 2.8, 1 / 2.8] : [1 / 36, 1 / 36], u = E ? [(du + prz) / E.kolumn, (du + prz + kolumn) / E.kolumn] : [0, dl * s * ku], v = E ? (dv + pieter * f) / E.pieter : (Y - ya) * kv;
@@ -77,25 +88,34 @@
       if (!W) { const od = poz.length / 3, bl = p.e === ZALUZJE; for (const [x, z] of ob) w(x * p.t, p.y1, z * p.t, [0, 1, 0], (p.x + x) / 36, (p.z + z) / 36, bl ? [.26, .265, .27] : nadb, DACH); for (let i = 2; i < ob.length; i++) (p.drobna ? drobne : ind).push(od, od + i, od + i - 1); return; }
       /* attyka: murek dookoła dachu, a sam dach niżej */
       const we = obrys(.45), yd = p.y1 - MUREK;
-      ob.forEach((A, i) => {
+      if (!poziom) ob.forEach((A, i) => {
         const j = (i + 1) % ob.length, B = ob[j], a = we[i], c = we[j], dl = Math.hypot(B[0] - A[0], B[1] - A[1]), n = [-(B[1] - A[1]) / dl, 0, (B[0] - A[0]) / dl], t = p.t;
         let q = [A, B, c, a].map(([x, z], k) => w(x * t, p.y1, z * t, [0, 1, 0], (k & 1 ? dl : 0) / 36, 0, muru, DACH)); drobne.push(q[0], q[3], q[1], q[1], q[3], q[2]);
         q = [w(a[0] * t, yd, a[1] * t, n, 0, 0, muru, DACH), w(c[0] * t, yd, c[1] * t, n, dl / 36, 0, muru, DACH), w(a[0] * t, p.y1, a[1] * t, n, 0, .03, muru, DACH), w(c[0] * t, p.y1, c[1] * t, n, dl / 36, .03, muru, DACH)]; drobne.push(q[0], q[1], q[2], q[2], q[1], q[3]);
       });
       const od = poz.length / 3; for (const [x, z] of we) w(x * p.t, yd, z * p.t, [0, 1, 0], (p.x + x) / 36, (p.z + z) / 36, dachu, DACH); for (let i = 2; i < we.length; i++) ind.push(od, od + i, od + i - 1);
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(poz, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('miD', new THREE.Float32BufferAttribute(dol, 1)); g.setAttribute('miE', new THREE.BufferAttribute(new Uint8Array(kol), 4)); g.setIndex(new THREE.Uint32BufferAttribute(ind, 1)); return { g, kawalki };
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(poz, 3)); { const n = new Int16Array(nor.length / 3 * 4); for (let i = 0; i < nor.length; i++) n[Math.floor(i / 3) * 4 + i % 3] = Math.round(nor[i] * 32767); const b = new THREE.InterleavedBuffer(n, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(b, 3, 0, true)); } g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('miD', new THREE.Float32BufferAttribute(dol, 1)); g.setAttribute('miE', new THREE.BufferAttribute(new Uint8Array(kol), 4)); g.setIndex(new THREE.Uint32BufferAttribute(ind, 1)); const gB = new THREE.BufferGeometry(); gB.setAttribute('position', new THREE.Float32BufferAttribute(pB, 3)); gB.setIndex(new THREE.Uint32BufferAttribute(iB, 1)); return { g, kawalki, gB, kB, koniec0 };
   }
   /* liczby z tabeli WARSTWY jako stałe w shaderze */
   const f2 = q => q.toFixed(4), tabela = (nazwa, f) => `const vec4 ${nazwa}[${ILE}]=vec4[${ILE}](${[...WARSTWY, { kolumn: 2, odbicie: .6 }, {}].map(w => `vec4(${f(w).map(f2).join()})`).join()});`;
   const matBudynki = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0 }); matBudynki.name = 'miasto: budynki';
   matBudynki.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { aoWl: L.ao.U.aoWl, mrWl: L.roughness.U.mrWl });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 miE; attribute float miD; varying vec2 miV; varying vec4 miW; flat varying vec3 miC,miN; flat varying float miL; flat varying vec4 miA,miG1;\n' + tabela('miOk', w => [w.kolumn || 1, w.pieter || 1, 0, w.tafla || 0]) + tabela('miJa', w => [w.jasno || 1, w.odbicie || 0, 0, 0])).replace('#include <uv_vertex>', '#include <uv_vertex>\n miV=uv; miC=miE.rgb*(1.7/255.); miL=miE.a; miN=normal; { int k=int(miE.a+.5); miA=miOk[k]; miG1=miJa[k]; } miW=vec4(position,miD);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 miE; attribute float miD; varying vec2 miV; varying vec4 miW; flat varying vec4 miP1,miP2,miP3;\n' + tabela('miOk', w => [w.kolumn || 1, w.pieter || 1, 0, w.tafla || 0]) + tabela('miJa', w => [w.jasno || 1, w.odbicie || 0, 0, 0])).replace('#include <uv_vertex>', '#include <uv_vertex>\n miV=uv; { int k=int(miE.a+.5); vec4 a=miOk[k],j=miJa[k]; miP1=vec4(miE.rgb*(1.7/255.),miE.a); miP2=vec4(normal,j.x); miP3=vec4(a.xy,a.w,j.y); } miW=vec4(position,miD);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#define LK_PROSTE
 #define LK_SZYBY
 #include <common>
-precision highp sampler2DArray; uniform sampler2DArray miK; uniform sampler2D miAo; uniform float miSwieci; varying vec2 miV; varying vec4 miW; flat varying vec3 miC,miN; flat varying float miL; flat varying vec4 miA,miG1; uniform float aoWl; uniform float mrWl,miWolne;
+precision highp sampler2DArray; uniform sampler2DArray miK; uniform sampler2D miAo; uniform float miSwieci; varying vec2 miV; varying vec4 miW; flat varying vec4 miP1,miP2,miP3; uniform float aoWl;
+/* wszystko, co na całej ścianie jest stałe, w trzech czwórkach liczb: im mniej ich przechodzi na piksel, tym szybciej */
+#define miC miP1.rgb
+#define miL miP1.a
+#define miN miP2.xyz
+#define miJasno miP2.w
+#define miOkna miP3.xy
+#define miTafla miP3.z
+#define miOdb miP3.w
+ uniform float mrWl,miWolne;
 float miSz;
 vec3 miLos(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }`)
       /* w szybach odbija się niebo ze zdjęcia, a nisko nad ziemią zarys sąsiednich domów i ulica, nie trawa z doliny */
@@ -113,17 +133,22 @@ vec3 miOdbicie(vec3 r,float sz){
 #define hdOdbicie miOdbicie`)
       .replace('#include <color_fragment>', `#include <color_fragment>
  /* wszystko, co ma ściana albo dach, jest w jednej grafice: kolor i maska szyb */
- vec4 miX=texture(miK,vec3(miV,miL)); vec2 miO=miV*miA.xy, miF=fwidth(miO), miKom=floor(miO+.001); float miFw=smoothstep(.35,.9,max(miF.x,miF.y)), miOst=1.-smoothstep(350.,550.,vViewPosition.z); vec3 miR=vec3(.5);
- miSz=clamp((miX.a-.157)*1.187,0.,1.); if(miSz>.02&&(miFw<1.||miSwieci>0.)&&(miA.w>.5||miSwieci>0.||vViewPosition.z<350.)) miR=miLos(miKom+miC.rg*97.);
- vec3 miMur=max(mix(vec3(dot(miX.rgb,vec3(.3,.6,.1))),miX.rgb,1.3),0.)*miG1.x*miC;
- diffuseColor.rgb=min(miA.w>.5?mix(miMur,vec3(.235,.24,.25)*miC,miSz):miMur,.85)*(miN.y>.5?1.:mix(.80,1.,smoothstep(0.,20.,miW.y)));`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(.82,mrWl>.5?.06+.08*miFw:.42,miSz);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor=miSz*miG1.y*(miA.w>.5?1.:miOst);')
+ vec4 miX=texture(miK,vec3(miV,miL)); vec2 miO=miV*miOkna, miF=fwidth(miO), miKom=floor(miO+.001); float miFw=smoothstep(.35,.9,max(miF.x,miF.y)), miOst=1.-smoothstep(350.,550.,vViewPosition.z); vec3 miR=vec3(.5);
+ miSz=clamp((miX.a-.157)*1.187,0.,1.); if(miSz>.02&&(miFw<1.||miSwieci>0.)&&(miTafla>.5||miSwieci>0.||vViewPosition.z<350.)) miR=miLos(miKom+miC.rg*97.);
+ vec3 miMur=max(mix(vec3(dot(miX.rgb,vec3(.3,.6,.1))),miX.rgb,1.3),0.)*miJasno*miC;
+ diffuseColor.rgb=min(miTafla>.5?mix(miMur,vec3(.235,.24,.25)*miC,miSz):miMur,.85)*(miN.y>.5?1.:mix(.80,1.,smoothstep(0.,20.,miW.y)));`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(.82,mrWl>.5?.06+.08*miFw:.42,miSz);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor=miSz*miOdb*(miTafla>.5?1.:miOst);')
       /* szyby nigdy nie stoją idealnie równo, więc słońce, niebo i sąsiednie domy łamią się na nich trochę inaczej w każdym oknie */
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normalize( vNormal )', 'normalize((viewMatrix*vec4(miN,0.)).xyz)'))
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=normalize(normal+(viewMatrix*vec4((miR-.5)*.016*miSz*(1.-miFw),0.)).xyz);')
-      /* zapalone okna, około 5%: pojedyncze i krótkie grupy na jednym piętrze; świeci samo zdjęcie, więc w środku widać rolety i ramy */
+      /* zapalone okna, około 5%: pojedyncze i krótkie grupy na jednym piętrze; świeci samo zdjęcie razy ciepłe światło */
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
  if(miSwieci>0.&&miSz>.02){ vec3 r=miLos(vec2(miKom.y+3.,floor(miKom.x/4.)+floor(miC.r*971.)+floor(miN.x*2.5+3.)*7.)); float l=max(step(r.x,.035)*step(miR.y,.7),step(miR.x,.027)); l=mix(l,.05,miFw);
-  totalEmissiveRadiance+=miSwieci*(miG1.y>.5&&miA.w<.5?.2:.42)*l*miSz*(.5+.9*miR.z)*(.35+2.2*min(dot(miX.rgb,vec3(.33)),.4))*mix(vec3(1.,.70,.42),vec3(1.,.90,.78),miR.y>.02?fract(miR.y*37.):r.y); }`)
+  if(l>0.){ /* wnętrze: jasny sufit, ciemniej przy parapecie, nierówny zarys mebli na dole, w części okien roleta do różnej wysokości; wszystko mnoży jasność zdjęcia, więc słupki i ramy zostają */
+   vec2 f=fract(miO); float wys=mix(.30,1.45,smoothstep(.10,.95,f.y)), m=.16+.26*miLos(vec2(floor(f.x*3.)+miKom.x*3.,miKom.y+5.)).x; wys*=mix(.42,1.,smoothstep(m-.03,m+.03,f.y));
+   float ro=fract(miR.z*13.), dol=1.-.75*fract(miR.x*31.); if(ro<.4) wys=mix(wys,.50+.10*sin(f.y*75.),smoothstep(dol-.02,dol+.02,f.y));
+   wys*=smoothstep(0.,.07,f.x)*smoothstep(1.,.93,f.x)*(.78+.44*smoothstep(.55,0.,abs(f.x-miR.y))); float ja=dot(miX.rgb,vec3(.33));
+   totalEmissiveRadiance+=miSwieci*(miOdb>.5&&miTafla<.5?.31:.62)*l*miSz*(.30+1.1*miR.z*miR.z)*mix(wys,.72,miFw)*(.16+2.9*min(ja,.42))*mix(vec3(1.),miX.rgb/max(ja,.02),.35)*mix(vec3(1.,.64,.33),vec3(1.,.86,.68),miR.y>.02?fract(miR.y*37.):r.y); } }`)
       /* ciemniej przy ziemi pod ścianą, we wnękach i na dachu przy wyższej części */
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
  if(aoWl>.5&&(miN.y>.5||miW.y-miW.w<(miW.w>1.?7.:45.))){ float h=miW.y-miW.w, z; if(miN.y>.5) z=textureLod(miAo,(miW.xz-miAoS)/${(2 * 1250).toFixed(1)}+.5,max(0.,log2(vViewPosition.z*.0006))).g; else { float d=1.-clamp(h/(miW.w>1.?7.:16.),0.,1.); z=.62*d*d; if(miW.w<1.) z=max(z,1.5*(textureLod(miAo,(miW.xz+miN.xz*6.-miAoS)/${(2 * 1250).toFixed(1)}+.5,0.).r-.13)*(1.-clamp(h/45.,0.,1.))); }
@@ -261,20 +286,22 @@ ${brzeg ? ` /* ulice kończą się poszarpanym brzegiem na prawdziwej łące */
   }
 
   /* ---------- scena ---------- */
-  const { g, kawalki } = bryly(), BLISKO = 450, odl = (k, p) => Math.hypot(Math.max(0, k.min.x - p.x, p.x - k.max.x), Math.max(0, p.y - k.max.y), Math.max(0, k.min.z - p.z, p.z - k.max.z)), budynki = L.kawalkami(new THREE.Mesh(g, matBudynki), kawalki, (k, p) => !k.drobne || odl(k, p) < BLISKO); budynki.name = 'miasto: budynki'; budynki.userData.kawalki = kawalki; budynki.receiveShadow = true; budynki.renderOrder = -5.5;
+  const { g, kawalki, gB, kB, koniec0 } = bryly(), BLISKO = 380, DALEJ = 900, DALEKO = 3000, odl = (k, p) => Math.hypot(Math.max(0, k.min.x - p.x, p.x - k.max.x), Math.max(0, p.y - k.max.y), Math.max(0, k.min.z - p.z, p.z - k.max.z)), budynki = L.kawalkami(new THREE.Mesh(g, matBudynki), kawalki, (k, p) => { const d = odl(k, p); return k.drobne ? d < BLISKO : k.poziom === (d < DALEJ ? 0 : d < DALEKO ? 1 : 2); }); budynki.name = 'miasto: budynki'; Object.assign(budynki.userData, { kawalki, bryly: gB, kawalkiBryl: kB }); budynki.receiveShadow = true; budynki.renderOrder = -5.5;
   /* najpierw sama głębia, bez koloru: w gęstym mieście większość ścian zasłaniają inne, a drogi shader liczy się potem tylko dla tych, które widać */
-  const glebia = L.kawalkami(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })), kawalki, k => !k.drobne); glebia.name = 'miasto: sama glebia'; glebia.renderOrder = -7; glebia.matrixAutoUpdate = false; budynki.add(glebia);
+  const glebia = L.kawalkami(new THREE.Mesh(gB, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })), kB, (k, p) => p.y < 300 && odl(k, p) < DALEJ); glebia.name = 'miasto: sama glebia'; glebia.renderOrder = -7; glebia.matrixAutoUpdate = false; budynki.add(glebia);
   /* dawne, twarde cienie: do nich idzie cała siatka naraz */
-  budynki.castShadow = true; budynki.onBeforeShadow = () => g.setDrawRange(0, Infinity);
+  budynki.castShadow = true; budynki.onBeforeShadow = () => g.setDrawRange(0, koniec0);
   planUlic(); zaciemnienie(); const [srodek, skraj] = plyta(), grunt = new THREE.Mesh(srodek, matGrunt(false)), gruntB = new THREE.Mesh(skraj, matGrunt(true));
   for (const o of [grunt, gruntB]) { o.receiveShadow = true; o.renderOrder = -2; } const auta = samochody(); grupa.add(budynki, grunt, gruntB, auta.o); scena.add(grupa);
   U.miSzum.value = L.powierzchnie.tex;
   L.miasto = { grupa, budynki, grunt, gruntB, auta: auta.o, glebia, U, gotowe: wczytane, get wl() { return M.wl; } };
   /* zanim dojdą grafiki, obrazu i tak nie widać, a karta budowałaby shadery miasta dwa razy */
   let gotowe = false; L.miasto.gotowe = wczytane.then(obrazGruntu); L.miasto.odslon = () => L.miasto.gotowe.then(() => { gotowe = true; grupa.visible = M.wl; });
+  /* z pasa startowego cała nawierzchnia miasta mieści się w połowie piksela, więc wtedy wcale się nie rysuje */
+  function widacGrunt(k) { const p = k.position, dx = Math.max(0, Math.abs(p.x - M.SX) - M.POL), dz = Math.max(0, Math.abs(p.z - M.SZ) - M.POL), d = Math.hypot(dx, dz), kat = Math.max(1, p.y) * (1 / Math.max(1, d) - 1 / (d + 2 * M.POL * 1.42)); grunt.visible = gruntB.visible = kat * R.domElement.height / (k.fov * Math.PI / 180) > .5; }
   L.efekty.dodaj('miasto', {
     wlacz(gra) { grupa.visible = gotowe; M.wlacz(true, gra.gramy || gra.stan.wLocie ? gra.stan.p : null); if (L.cienie) L.cienie.mapy.T.gotowa = false; },
     wylacz() { grupa.visible = false; M.wlacz(false); if (L.cienie) L.cienie.mapy.T.gotowa = false; },
-    klatka(gra) { if (M.pomijane.size) M.pilnuj(gra.stan.p); auta.klatka(gra.kamera.position); U.miSwieci.value = L.chmury?.wl.zlota ? 1 : 0; },
+    klatka(gra) { if (M.pomijane.size) M.pilnuj(gra.stan.p); auta.klatka(gra.kamera.position); widacGrunt(gra.kamera); U.miSwieci.value = L.chmury?.wl.zlota ? 1 : 0; },
   });
 })();

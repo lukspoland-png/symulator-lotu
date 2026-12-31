@@ -231,7 +231,7 @@ void main(){ float w=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996, r=.003
   }
   const PUSTE = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); PUSTE.needsUpdate = true;
   /* miasto w obrazie odległości liczy się tak samo jak teren: chmury, mgiełka, cień chmur i smugi kończą się na jego ścianach */
-  let miasto = null; function miastoT() { const m = L.miasto; if (!m) return; if (!miasto) { miasto = L.kawalkami(new THREE.Mesh(m.budynki.geometry, M.teren), m.budynki.userData.kawalki, k => !k.drobne); miasto.matrixAutoUpdate = false; scenaT.add(miasto); } miasto.visible = m.wl; }
+  let miasto = null; function miastoT() { const m = L.miasto; if (!m) return; if (!miasto) { miasto = L.kawalkami(new THREE.Mesh(m.budynki.userData.bryly, M.teren), m.budynki.userData.kawalkiBryl); miasto.matrixAutoUpdate = false; scenaT.add(miasto); } miasto.visible = m.wl; }
   let byloKam = new V3();
   function klatka(gg, dt) {
     const J = JAKOSC[jakosc]; R.getDrawingBufferSize(rozm); celeNa(rozm.x, rozm.y); odswiezSylwetki();
