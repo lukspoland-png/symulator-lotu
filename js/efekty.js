@@ -25,7 +25,7 @@
     roughness: ['to, co błyszczy, a co jest matowe.', 'Mokry asfalt i blacha odbijają światło, a trawa i opony nie.'],
     ao: ['ciemniejsze zakamarki.', 'Pod samolotem, przy podwoziu i przy ścianach budynków dochodzi mniej światła. Bez tego te miejsca są za jasne i rzeczy słabiej trzymają się ziemi.'],
     hdri: ['światło i odbicia z prawdziwego nieba.', 'Gra bierze je ze zdjęcia nieba dookoła. Najlepiej widać to o złotej godzinie na pasie, blasze i wodzie.'],
-    kolor: ['ostatni szlif obrazu, jak w filmie.', 'Ratuje szczegóły w najjaśniejszych i najciemniejszych miejscach, lekko ociepla światła, ochładza cienie, przyciemnia rogi i dodaje drobne ziarno.'],
+    kolor: ['kolory jak w filmie.', 'Łagodzi rażące światło, ociepla barwy, lekko przyciemnia rogi i dodaje drobne ziarno.'],
     cienie: ['cienie z miękkim brzegiem.', 'Tuż przy samolocie cień jest ostry, a dalej się rozmywa, jak na żywo. Bez tego brzegi są twarde i schodkowe.'],
   };
   const KLUCZ = 'symulator-lotu-efekty';
