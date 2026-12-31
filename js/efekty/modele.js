@@ -2,7 +2,7 @@
    Pliki modele/*.js to modele GLB zapisane jako tekst, dzięki temu działają z dwukliku, bez serwera. */
 (function () {
   const L = globalThis.LOT, m = L.materialy, T = L.teren, V3 = THREE.Vector3;
-  const napis = document.getElementById('ladowanie-modeli'), guziki = ['b-pas', 'b-ladowanie'].map(i => document.getElementById(i));
+  const napis = document.getElementById('ladowanie-modeli'), guziki = ['b-pas', 'b-ladowanie', 'b-miasto'].map(i => document.getElementById(i));
 
   /* numer w adresie pochodzi z zawartości pliku: niezmieniony model nie pobiera się od nowa */
   const skrypt = nazwa => new Promise((ok, zle) => { const v = globalThis.LOT_WERSJE?.[nazwa], src = 'modele/' + nazwa + '.js' + (v ? '?v=' + v : ''), s = document.createElement('script'); s.src = src; s.onload = () => { s.remove(); ok(); }; s.onerror = () => zle(new Error('Brak pliku ' + src)); document.head.append(s); });
@@ -165,6 +165,9 @@
     for (const l of pola.values()) { const g = new THREE.BufferGeometry().setIndex(krzyz.index), kafel = new Float32Array(l.length * 2); for (const [n, a] of Object.entries(krzyz.attributes)) g.setAttribute(n, a); g.setAttribute('kafel', new THREE.InstancedBufferAttribute(kafel, 2)); const s = new THREE.InstancedMesh(g, matDal, l.length); l.forEach((t, i) => { s.setMatrixAt(i, t.M); kafel[i * 2] = t.w % 4 / 4; kafel[i * 2 + 1] = (t.w >> 2) / 2; }); s.computeBoundingSphere(); grupa.add(s); }
     const blisko = wzory.map((g, i) => { const s = new THREE.InstancedMesh(g, mat, Math.max(1, spis.filter(t => t.w === i).length)); s.count = 0; s.castShadow = true; s.frustumCulled = false; s.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grupa.add(s); return s; });
     const srodek = new V3(1e9, 0, 0);
+    /* drzewa z miejsca, gdzie stoi miasto, znikają (rozmiar zero) i wracają */
+    { const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), wM = []; let nr = 0; for (const l of pola.values()) { const s = grupa.children[nr++]; l.forEach((t, i) => { if (T.drzewa[spis.indexOf(t)].miasto) wM.push({ t, s, i, M: t.M }); }); }
+      T.miasto.drzewa(tak => { for (const w of wM) { w.t.M = tak ? ZERO : w.M; w.s.setMatrixAt(w.i, w.t.M); w.s.instanceMatrix.needsUpdate = true; } srodek.x = 1e9; }); }
     return {
       grupa,
       klatka(kam) {
@@ -216,7 +219,7 @@
       gra.samolot.gotowy = tak ? jet : null; gra.samolot.oko.copy(tak ? jet.oko : gra.samolot.okoBryl); gra.samolot.kameraZa.copy(tak ? kameraModelu : kameraBryl);
       T.przeszkodyModeli(tak);
     };
-    pokaz(true); drz.klatka(gra.kamera.position); L.cienie?.oplecWszystko(); L.roughness?.oplecWszystko(); L.ao?.oplecWszystko(); L.chmury?.oplecWszystko(); await L.hdri?.gotowe; L.hdri?.oplecWszystko(); await gra.renderer.compileAsync(gra.scena, gra.kamera); pokaz(false);
+    pokaz(true); drz.klatka(gra.kamera.position); L.cienie?.oplecWszystko(); L.roughness?.oplecWszystko(); L.ao?.oplecWszystko(); L.chmury?.oplecWszystko(); await Promise.all([L.hdri?.gotowe, L.miasto?.gotowe]); L.hdri?.oplecWszystko(); await gra.renderer.compileAsync(gra.scena, gra.kamera); pokaz(false);
     gra.renderer.shadowMap.needsUpdate = true;   /* dawne cienie raz na zapas, żeby ich pierwsze włączenie nie przycięło gry */
     L.efekty.dodaj('modele', { wlacz() { pokaz(true); }, wylacz() { pokaz(false); }, klatka(g) { drz.klatka(g.kamera.position); gl.klatka(); } });
   }

@@ -108,7 +108,7 @@
   const DYSK = [[0, 0], [.95, .12], [.58, .76], [-.13, .95], [-.77, .57], [-.95, -.13], [-.57, -.77], [.14, -.95], [.77, -.57]];
   const PROBKI = 9;
   /* margines wysokości (m): o tyle wyżej musi być bryła, żeby rzucić cień na daną klasę; własna mapa klasy dostaje zapas, obca prawie żaden */
-  const KLASY = { ziemia: { A: .004, C: .03, T: .06 }, budynek: { A: .01, C: .22 }, samolot: { A: .035, C: .05, T: .1 }, drzewo: { A: .02, C: .1, T: 1.6 }, kokpit: { K: .006, C: .05 } };
+  const KLASY = { ziemia: { A: .004, C: .03, T: .06 }, budynek: { A: .01, C: .22 }, miasto: { A: .01 }, samolot: { A: .035, C: .05, T: .1 }, drzewo: { A: .02, C: .1, T: 1.6 }, kokpit: { K: .006, C: .05 } };
   const ODSUN = { budynek: ['C', .22], samolot: ['A', .022], kokpit: ['K', .008] };   /* odsunięcie punktu od ściany, z której patrzymy */
   const FUNKCJA = `
 uniform float mcWl,mcSloneczko,mcOdKam; uniform int mcI;
@@ -150,6 +150,7 @@ float mcMapa(sampler2D t,vec3 v,vec4 p,vec4 q,float zapas){
     const galaz = (o, kl) => o?.traverse(x => { if (x.isMesh) oplec(x.material, kl); });
     galaz(L.kokpit3d?.grupa, 'kokpit'); galaz(gra.samolot.obiekt, 'samolot'); galaz(L.znajdz('lotnisko: modele'), 'budynek'); galaz(swiat.drzewa, 'drzewo');
     L.znajdz('drzewa: modele')?.children.forEach(o => { if (o.castShadow) oplec(o.material, 'drzewo'); });
+    if (L.miasto) for (const o of L.miasto.grupa.children) oplec(o.material, 'miasto');
     swiat.lotnisko.traverse(o => { if (o.isMesh) oplec(o.material, ZIEMIA.has(o.material) || [...ZIEMIA].some(z => L.powierzchnie && L.powierzchnie.nowe.get(z) === o.material) ? 'ziemia' : 'budynek'); });
     scena.traverse(o => { if (o.isMesh) oplec(o.material, 'ziemia'); });
   }

@@ -47,3 +47,9 @@ Dopalacz i zapłon: "Afterburner", autor: TiesWijnen
 Szum w kabinie: "R02-20-Inside a Cockpit.wav", autor: craigsmith
   https://freesound.org/s/479495/
   Zmiany: wycięty równy fragment, wyrównana głośność, wyrównane falowanie głośności, pętla bez szwu, zapis MP3.
+
+ELEWACJE, ULICE I DACHY MIASTA: ambientCG.com, licencja CC0 1.0
+  https://ambientcg.com
+  Licencja: https://creativecommons.org/publicdomain/zero/1.0/
+  Użyte: Facade001, 002, 005, 006, 015, 018A, 018B, 019A, 019B, 021C, 022C, 023C, 025C, Road007, Road012A, PavingStones128, Concrete034
+  Zmiany: obrazy zmniejszone, zgaszone okna w kolorze, osobna mapa światła w oknach, zapis WebP. Kształty budynków i układ ulic tworzy sama gra.

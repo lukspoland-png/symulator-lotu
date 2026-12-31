@@ -30,6 +30,7 @@
   const wroc = () => { $('ekran').hidden = true; gra.gramy = true; document.activeElement?.blur(); };
   const pauza = () => { if (gra.gramy) ekran('Pauza', 'Lot jest zatrzymany.', true); else if (!$('b-wroc').hidden && !$('ekran').hidden) wroc(); };
   $('b-pas').onclick = () => start('pas'); $('b-ladowanie').onclick = () => start('ladowanie'); $('b-wroc').onclick = wroc;
+  $('b-miasto').onclick = () => { if (!L.teren.miasto.wl) L.efekty.przelacz('miasto', true); start('miasto'); };
   gra.start = start;
 
   /* ---------- klawiatura ---------- */
@@ -80,6 +81,13 @@
 
   /* ---------- kamera ---------- */
   const obrotGlowy = new THREE.Quaternion(), katGlowy = new THREE.Euler(0, 0, 0, 'YXZ'), obrotKamery = new THREE.Quaternion(), w = new THREE.Vector3(), cel = new THREE.Vector3();
+  /* w ciasnym zakręcie między budynkami kamera weszłaby w ścianę: wtedy podjeżdża do samolotu, a potem wolno wraca */
+  let blizej = 1; const M = L.teren.miasto;
+  function zaSciana(s, dt) {
+    let f = 1;
+    if (M.wl && M.wKwadracie(s.p.x, s.p.z, 40) && s.p.y < 340) for (let i = 1; i <= 16; i++) { w.copy(s.p).lerp(kamera.position, i / 16); if (M.trafia(w.x, w.y, w.z, 1.2)) { f = Math.max(.3, (i - 1) / 16); break; } }
+    blizej = f < blizej ? f : Math.min(f, blizej + dt * .7); if (blizej < 1) { cel.copy(s.p); cel.y += 1.5 * (1 - blizej); kamera.position.lerpVectors(cel, w.copy(kamera.position), blizej); }
+  }
   function ustawKamere(s, dt) {
     const kokpit = gra.kokpit && !s.rozbity;
     samolot.widokKokpitu(kokpit); const k3 = kokpit ? samolot.kokpit3d : null, wzrok = k3 ? k3.wzrok : 0;
@@ -96,6 +104,7 @@
       obrotKamery.slerp(s.q, 1 - Math.exp(-dt * 4));
       kamera.position.copy(samolot.kameraZa).applyQuaternion(obrotKamery).add(s.p);
       const t = Math.max(L.teren.WODA, L.teren.wysokosc(kamera.position.x, kamera.position.z)) + 1.5; if (kamera.position.y < t) kamera.position.y = t;
+      zaSciana(s, dt);
       kamera.up.set(0, 1, 0).applyQuaternion(obrotKamery); cel.set(0, 1.5, -14).applyQuaternion(obrotKamery).add(s.p); kamera.lookAt(cel);
     }
     swiat.niebo.position.copy(kamera.position);
@@ -109,6 +118,7 @@
     if (s.wyladowal) return 'Stoisz. R = od nowa';
     if (s.naZiemi && s.przyziemienie) return 'Przyziemienie! Zdejmij ciąg (S) i hamuj (Spacja)';
     if (s.naZiemi) return s.ciag < .95 && V < 200 ? 'Trzymaj W, aż ciąg dojdzie do 100%' : V < 255 ? 'Rozpędzasz się… oderwanie przy 260 km/h' : 'Teraz trzymaj ↓, żeby unieść nos';
+    if (gra.tryb === 'miasto' && s.wLocie < 19) return s.wLocie < 14 ? 'Lecisz nad miasto. Steruj strzałkami, ciąg: W i S' : 'Główna aleja prowadzi prosto przez środek miasta';
     if (gra.tryb === 'pas' && s.podwozieCel && s.wLocie < 12 && s.p.y > 12) return 'Lecisz! Schowaj podwozie: G';
     return '';
   }

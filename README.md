@@ -38,6 +38,8 @@ Pobierz pliki i otwórz `index.html` w przeglądarce. Internet nie jest potrzebn
 
 Wszystkie są na licencji [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pl) i zostały zmienione na potrzeby gry. Lista zmian jest w [modele/AUTORZY-MODELI.txt](modele/AUTORZY-MODELI.txt). Autorzy modeli nie są związani z tą grą i jej nie polecają.
 
+Elewacje, ulice i dachy miasta: ambientCG.com (CC0).
+
 - Odrzutowiec: [F22 Raptor FREE](https://sketchfab.com/3d-models/f22-raptor-free-2a64abf0866a405c865466c7642ca689), autor: NLM
 - Wieża: [Air Traffic Control Tower](https://sketchfab.com/3d-models/air-traffic-control-tower-84f215391662453680e646649d42b264), autor: abass20
 - Hangary: [j type hanger](https://sketchfab.com/3d-models/j-type-hanger-d86713d61b4941378a6ad21569e0cbac), autor: ElectricL (ElectricLeo)

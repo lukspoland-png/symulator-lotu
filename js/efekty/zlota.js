@@ -216,7 +216,7 @@ void main(){ float w=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996, r=.003
     przeszkody.clear(); const lot = L.znajdz('lotnisko: modele'), jest = !!gra.samolot.gotowy, zam = swiat.lotnisko.userData.zamienne;
     const bud = []; if (lot && jest) lot.traverse(o => { if (o.isMesh) bud.push(o); }); swiat.lotnisko.traverse(o => { if (o.isMesh && o.castShadow && !(jest && zam.includes(o))) bud.push(o); });
     for (const o of bud) { o.updateWorldMatrix(true, false); const k = new THREE.Mesh(o.userData.zew || o.geometry, M.budynek); k.matrixAutoUpdate = k.matrixWorldAutoUpdate = false; k.matrixWorld.copy(o.matrixWorld); k.renderOrder = 1; przeszkody.add(k); }
-    if (!paski) { paski = new THREE.InstancedMesh(THREE.mergeGeometries([0, Math.PI / 2].map(a => new THREE.PlaneGeometry(.15, .88).translate(0, .44, 0).rotateY(a))), M.przeszkoda, T.drzewa.length); T.drzewa.forEach((d, i) => paski.setMatrixAt(i, new M4().makeScale(d.w, d.w, d.w).setPosition(d.x, d.y - .3, d.z))); paski.frustumCulled = false; paski.matrixAutoUpdate = false; paski.renderOrder = 1; }
+    if (!paski) { paski = new THREE.InstancedMesh(THREE.mergeGeometries([0, Math.PI / 2].map(a => new THREE.PlaneGeometry(.15, .88).translate(0, .44, 0).rotateY(a))), M.przeszkoda, T.drzewa.length); T.drzewa.forEach((d, i) => paski.setMatrixAt(i, new M4().makeScale(d.w, d.w, d.w).setPosition(d.x, d.y - .3, d.z))); paski.frustumCulled = false; paski.matrixAutoUpdate = false; paski.renderOrder = 1; L.chowajDrzewa(paski, T.drzewa); }
     przeszkody.add(paski);
     if (j) { const l = []; j.traverse(o => { if (!o.isMesh || o.material.transparent || !o.material.isMeshStandardMaterial) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(new V3()).x > 1.1) l.push({ o, g: o.userData.zew || o.geometry }); }); const k = L.razem(l, M.sylwetka, true); k.matrixAutoUpdate = k.matrixWorldAutoUpdate = false; scenaS.add(k); sylwetki.push({ o: j, k, kto: 'model' }); }
     gra.samolot.bryly.traverse(o => { if (o.isMesh && !o.material.transparent && o.geometry.attributes.position.count > 20) dodaj(o, 'bryly'); });
@@ -230,6 +230,8 @@ void main(){ float w=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996, r=.003
     Object.assign(cele, { k, a, b, teren: new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }), marsz: obraz(a, b, 3), h0: obraz(a, b, 2), h1: obraz(a, b, 2), smugi: obraz(Math.ceil(w / 8), Math.ceil(h / 8)), warstwa: obraz(a, b) }); pierwsza = true;
   }
   const PUSTE = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); PUSTE.needsUpdate = true;
+  /* miasto w obrazie odległości liczy się tak samo jak teren: chmury, mgiełka, cień chmur i smugi kończą się na jego ścianach */
+  let miasto = null; function miastoT() { const m = L.miasto; if (!m) return; if (!miasto) { miasto = L.kawalkami(new THREE.Mesh(m.budynki.geometry, M.teren), m.budynki.userData.kawalki); miasto.matrixAutoUpdate = false; scenaT.add(miasto); } miasto.visible = m.wl; }
   let byloKam = new V3();
   function klatka(gg, dt) {
     const J = JAKOSC[jakosc]; R.getDrawingBufferSize(rozm); celeNa(rozm.x, rozm.y); odswiezSylwetki();
@@ -242,7 +244,7 @@ void main(){ float w=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996, r=.003
     if (kamera.position.distanceToSquared(byloKam) > 400 * 400) pierwsza = true; byloKam.copy(kamera.position);
 
     const stCel = R.getRenderTarget(), stAuto = R.autoClear, stKol = R.getClearColor(new THREE.Color()), stAlfa = R.getClearAlpha(), stCien = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; R.setClearColor(0, 0);
-    R.autoClear = true; R.setRenderTarget(cele.teren); R.render(scenaT, kamera); R.autoClear = false;
+    miastoT(); R.autoClear = true; R.setRenderTarget(cele.teren); R.render(scenaT, kamera); R.autoClear = false;
     if ((wl.smugi || wl.rozblyski) && jest > 0) {
       gg.samolot.obiekt.updateMatrixWorld(true); const wKok = gg.kokpit && !gg.stan.rozbity, model = !!gg.samolot.gotowy; let cos = false;
       for (const { o, k, kto } of sylwetki) { k.visible = kto === 'chmury' ? true : gg.stan.rozbity ? false : kto === 'kokpit' ? wKok && !!gg.samolot.kokpit3d : !wKok && (kto === 'model') === model; if (k.visible) { k.matrixWorld.copy(o.matrixWorld); cos = true; } }

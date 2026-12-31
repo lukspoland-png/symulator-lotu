@@ -100,6 +100,9 @@
     return grupa;
   }
 
+  /* drzewa z miejsca, gdzie stoi miasto, znikają (rozmiar zero) i wracają z nim */
+  L.chowajDrzewa = (s, l) => { const w = l.flatMap((t, i) => { if (!t.miasto) return []; const M = new THREE.Matrix4(); s.getMatrixAt(i, M); return [[i, M]]; }), ZERO = new THREE.Matrix4().makeScale(0, 0, 0); if (w.length) T.miasto.drzewa(tak => { for (const [i, M] of w) s.setMatrixAt(i, tak ? ZERO : M); s.instanceMatrix.needsUpdate = true; }); };
+
   function zbudujDrzewa() {
     const pien = kolorSiatki(new THREE.CylinderGeometry(.02, .03, .25, 5, 1, true).translate(0, .1, 0), 0x5d4a36);
     const dol = kolorSiatki(new THREE.ConeGeometry(.19, .6, 6, 1, true).translate(0, .45, 0), 0x36552f), czub = kolorSiatki(new THREE.ConeGeometry(.13, .45, 6, 1, true).translate(0, .775, 0), 0x426538);
@@ -111,6 +114,7 @@
       const s = new THREE.InstancedMesh(g, m.drzewa, l.length);
       l.forEach((t, i) => s.setMatrixAt(i, M.compose(new THREE.Vector3(t.x, t.y - .3, t.z), q.setFromAxisAngle(os, t.o * 6.28), new THREE.Vector3(t.w, t.w, t.w))));
       s.computeBoundingSphere(); s.castShadow = true; grupa.add(s);
+      L.chowajDrzewa(s, l);
     }
     return grupa;
   }

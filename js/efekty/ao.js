@@ -86,6 +86,7 @@
     const Y = new V3(0, 1, 0), n = new V3(), q = new THREE.Quaternion();
     const dodaj = (x, y, z, r, sila) => { n.set(T.wysokosc(x - 1, z) - T.wysokosc(x + 1, z), 2, T.wysokosc(x, z - 1) - T.wysokosc(x, z + 1)).normalize(); spis.push({ x, z, M: new THREE.Matrix4().compose(new V3(x, y, z).addScaledVector(n, .03), q.setFromUnitVectors(Y, n), new V3(r, sila, r)) }); };
     for (const t of T.drzewa) dodaj(t.x, T.wysokosc(t.x, t.z), t.z, Math.min(2.4, Math.max(1, t.w * .13)), .42);
+    { const w = spis.filter((_, i) => T.drzewa[i].miasto).map(t => [t, t.M]), ZERO = new THREE.Matrix4().makeScale(0, 0, 0); T.miasto.drzewa(tak => { for (const [t, M] of w) t.M = tak ? ZERO : M; srodek.x = 1e9; }); }
     const M = new THREE.Matrix4(), p = new V3(); swiat.lotnisko.traverse(o => { if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); p.setFromMatrixPosition(M); dodaj(p.x, 0, p.z, .62, .38); } });
     const g = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
     plamy = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({

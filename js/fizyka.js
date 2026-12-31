@@ -10,6 +10,8 @@
   };
   const v1 = new Vector3(), v2 = new Vector3(), v3 = new Vector3(), sila = new Vector3(), rozkaz = new Vector3(), qi = new Quaternion(), dq = new Quaternion(), e = new Euler();
 
+  const MIASTO = (() => { const q = .5 * 1.225 * Math.exp(-250 / 8500) * 160 * 160 * D.skrzydlo, r = Math.exp(-250 / 8500 * .7); let kat = 0, ciag = 0; for (let i = 0; i < 20; i++) { const CL = .12 + 3.6 * kat; ciag = q * (.021 + .11 * CL * CL) / Math.cos(kat) / (D.ciagMax * r); kat = ((D.masa * G - ciag * D.ciagMax * r * Math.sin(kat)) / q - .12) / 3.6; } return { kat, ciag }; })();
+
   function nowy(tryb) {
     const s = {
       p: new Vector3(0, D.kolaY, 1330), v: new Vector3(), q: new Quaternion(), w: new Vector3(),
@@ -20,6 +22,11 @@
     if (tryb === 'ladowanie') {
       s.p.set(0, 235, 5400); s.v.set(0, -3.9, -78); s.q.setFromEuler(new Euler(-1 * ST, 0, 0));
       s.ciag = s.silnik = .2; s.klapyCel = s.klapy = 2; s.naZiemi = false; s.wLocie = 10;
+    }
+    /* lot poziomy z ciągiem i kątem natarcia dobranymi do tej prędkości, wprost w główną aleję miasta */
+    if (tryb === 'miasto') {
+      s.p.set(0, 250, -1700); s.v.set(0, 0, -160); s.q.setFromEuler(new Euler(MIASTO.kat, 0, 0));
+      s.ciag = s.silnik = MIASTO.ciag; s.podwozie = s.podwozieCel = 0; s.naZiemi = false; s.wLocie = 10; s.predkosc = 160;
     }
     return s;
   }
@@ -128,6 +135,7 @@
       const co = T.przeszkoda(v2.x, v2.y, v2.z);
       if (co) return rozbij(s, co === 'drzewo' ? 'Samolot zahaczył o drzewo.' : 'Samolot uderzył w budynek.');
     }
+    if (T.miasto.iglica(s, dt)) return rozbij(s, 'Samolot uderzył w budynek.');
   }
   function rozbij(s, powod) { s.rozbity = powod; s.predkoscUderzenia = s.v.clone(); s.v.set(0, 0, 0); s.silnik = s.ciag = s.predkosc = 0; }
 

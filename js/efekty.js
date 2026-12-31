@@ -9,12 +9,13 @@
    gra = { renderer, scena, kamera, swiat, samolot, stan, potok }, materiały: LOT.materialy */
 (function () {
   const L = globalThis.LOT, $ = id => document.getElementById(id);
-  const lista = [['modele', 'Modele 3D'], ['kokpit', 'Kokpit 3D'], ['szum', 'Szum proceduralny'], ['normalne', 'Normal mapy'], ['zlota', 'Złota godzina'], ['chmury', 'Chmury wolumetryczne'], ['plomien', 'Płomień silników'], ['smugi', 'Smugi światła'], ['rozblyski', 'Rozbłyski słońca'], ['roughness', 'Roughness'], ['ao', 'Ambient occlusion'], ['hdri', 'HDRI'], ['cienie', 'Miękkie cienie'], ['odbicia', 'Odbicia planarne'], ['czasteczki', 'Cząsteczki'], ['sss', 'Subsurface scattering'], ['motionblur', 'Motion blur'], ['kolor', 'Filmowe kolory']]
+  const lista = [['modele', 'Modele 3D'], ['kokpit', 'Kokpit 3D'], ['miasto', 'Miasto'], ['szum', 'Szum proceduralny'], ['normalne', 'Normal mapy'], ['zlota', 'Złota godzina'], ['chmury', 'Chmury wolumetryczne'], ['plomien', 'Płomień silników'], ['smugi', 'Smugi światła'], ['rozblyski', 'Rozbłyski słońca'], ['roughness', 'Roughness'], ['ao', 'Ambient occlusion'], ['hdri', 'HDRI'], ['cienie', 'Miękkie cienie'], ['odbicia', 'Odbicia planarne'], ['czasteczki', 'Cząsteczki'], ['sss', 'Subsurface scattering'], ['motionblur', 'Motion blur'], ['kolor', 'Filmowe kolory']]
     .map(([id, nazwa]) => ({ id, nazwa, efekt: null, chce: false, dziala: false }));
   /* pod wyłączonym efektem: za co odpowiada i krótki opis */
   const OPISY = {
     modele: ['wygląd samolotu, wieży, hangarów i drzew.', 'To szczegółowe modele zrobione przez grafików. Bez nich widać proste bryły, od których gra się zaczęła.'],
     kokpit: ['wnętrze kabiny, gdy patrzysz z kokpitu (klawisz C).', 'Tablica, ekrany i rama szyby są zbudowane w 3D i można się po nich rozglądać. Bez tego widać tylko nos samolotu, a prędkość i wysokość są wypisane na ekranie.'],
+    miasto: ['miasto z wieżowcami na wprost pasa.', 'Około 280 budynków, między którymi można latać. Można się też o nie rozbić. Bez tego jest pusta dolina.'],
     szum: ['nierówny, naturalny wygląd trawy, skał, śniegu, asfaltu i blachy.', 'Gra sama losuje drobne plamy i przebarwienia. Bez nich duże powierzchnie są gładkie i jednolite, jak świeżo pomalowane.'],
     normalne: ['drobne wypukłości i wgłębienia.', 'Światło układa się na nich tak, jakby były prawdziwe, choć kształt jest gładki. Widać to na skałach, trawie, wodzie i łączeniach blach.'],
     zlota: ['porę tuż przed zachodem słońca.', 'Słońce stoi nisko, światło jest ciepłe, a cienie długie. Bez tego jest zwykły jasny dzień.'],
