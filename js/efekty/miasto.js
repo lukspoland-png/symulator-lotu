@@ -24,6 +24,16 @@
     const parter = bierz((x, y) => y > .096 && y < .672 && okno.some(o => x * 12 > o[0] && x * 12 < o[1]));
     c.globalAlpha = 1; for (let k = 0; k < 4; k++) { const g = c.createLinearGradient(0, k * N / 4, 0, (k + 1) * N / 4); g.addColorStop(0, szary(.42)); g.addColorStop(.55, szary(.25)); g.addColorStop(.6, szary(.03)); g.addColorStop(1, szary(.05)); c.fillStyle = g; c.fillRect(0, k * N / 4, N, N / 4); } return [[DACH, dach], [PARTER, parter], [ZALUZJE, bierz()]];
   }
+  /* gdy pliku z grafikami nie ma: gładkie ściany w zwykłych kolorach z równymi oknami i szary dach */
+  let bezGrafik = false;
+  function zastepcze(N) {
+    const o = new Uint8Array(N * N * 4 * ILE), BARWY = [[/szklo|kurtyna|lustro/, [112, 124, 134]], [/cegla$|cegla-pasy/, [158, 112, 90]], [/jasna|biale|kamien/, [188, 180, 164]], [/ciemne/, [104, 102, 100]], [/dach/, [104, 103, 101]], [/./, [158, 154, 146]]];
+    for (let i = 0; i < ILE; i++) {
+      const w = WARSTWY[i], mur = w ? BARWY.find(b => b[0].test(w.nazwa))[1] : [140, 137, 131], kol = w ? w.kolumn || 0 : i === PARTER ? 4 : 0, rz = w ? w.pieter || 0 : i === PARTER ? 1 : 0;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = x / N * kol % 1, b = y / N * rz % 1, okno = kol && a > .2 && a < .8 && b > .25 && b < .8; o.set(okno ? [58, 66, 74, 255] : [...mur, 40], ((i * N + y) * N + x) * 4); }
+    }
+    return o;
+  }
   const wczytane = (async () => {
     const v = globalThis.LOT_WERSJE?.miasto; await new Promise((ok, zle) => { const s = document.createElement('script'); s.src = 'modele/miasto.js' + (v ? '?v=' + v : ''); s.onload = () => { s.remove(); ok(); }; s.onerror = () => zle(new Error('Brak pliku modele/miasto.js')); document.head.append(s); });
     const D = globalThis.LOT_MODELE.miasto; delete globalThis.LOT_MODELE.miasto; const obraz = async t => { const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return createImageBitmap(new Blob([b], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' }); };
@@ -34,7 +44,7 @@
     const dachZ = obrazy[DACH]; for (let i = 0; i < obrazy.length; i++) if (i !== DACH) { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, BOKK, BOKK, 1, gl.RGBA, gl.UNSIGNED_BYTE, obrazy[i]); obrazy[i].close(); }
     for (const [i, d] of rysowane(dachZ)) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, BOKK, BOKK, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); dachZ.close();
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY); R.state.unbindTexture(); U.miK.value = kolor;
-  })().catch(e => { console.error(e); });
+  })().catch(e => { console.error(e); bezGrafik = true; U.miK.value = warstwy(zastepcze(256), true, 256); });
 
   /* ---------- siatka budynków ---------- */
   const obrysy = (p, d) => { const a = p.a - d, g = p.b - d, c = p.c && Math.max(.1, p.c - d * .586); return c ? [[a, -g + c], [a, g - c], [a - c, g], [c - a, g], [-a, g - c], [-a, c - g], [c - a, -g], [a - c, -g]] : [[a, -g], [a, g], [-a, g], [-a, -g]]; };
@@ -294,7 +304,7 @@ ${brzeg ? ` /* ulice kończą się poszarpanym brzegiem na prawdziwej łące */
   planUlic(); zaciemnienie(); const [srodek, skraj] = plyta(), grunt = new THREE.Mesh(srodek, matGrunt(false)), gruntB = new THREE.Mesh(skraj, matGrunt(true));
   for (const o of [grunt, gruntB]) { o.receiveShadow = true; o.renderOrder = -2; } const auta = samochody(); grupa.add(budynki, grunt, gruntB, auta.o); scena.add(grupa);
   U.miSzum.value = L.powierzchnie.tex;
-  L.miasto = { grupa, budynki, grunt, gruntB, auta: auta.o, glebia, U, gotowe: wczytane, get wl() { return M.wl; } };
+  L.miasto = { grupa, budynki, grunt, gruntB, auta: auta.o, glebia, U, gotowe: wczytane, get wl() { return M.wl; }, get bezGrafik() { return bezGrafik; } };
   /* zanim dojdą grafiki, obrazu i tak nie widać, a karta budowałaby shadery miasta dwa razy */
   let gotowe = false; L.miasto.gotowe = wczytane.then(obrazGruntu); L.miasto.odslon = () => L.miasto.gotowe.then(() => { gotowe = true; grupa.visible = M.wl; });
   /* z pasa startowego cała nawierzchnia miasta mieści się w połowie piksela, więc wtedy wcale się nie rysuje */

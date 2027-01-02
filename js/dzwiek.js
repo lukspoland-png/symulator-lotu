@@ -204,7 +204,8 @@
   suwak.oninput = () => { glos = +suwak.value; opis.textContent = glos + '%'; if (tor) tor.glosnosc.gain.setTargetAtTime(moc(), ctx.currentTime, .03); };
   suwak.onchange = () => { zapisz(); suwak.blur(); };
   /* przeglądarka buduje AudioContext około 0,1 s; robi to już przy naciśnięciu przycisku, gdy stoi jeszcze menu, więc sam start się nie zacina */
-  for (const b of ['b-pas', 'b-ladowanie', 'b-wroc']) { $(b).addEventListener('pointerdown', e => { if (e.button || e.pointerType !== 'mouse' || $(b).disabled) return; obudz(); setTimeout(() => { if (ctx && !gra1) ctx.suspend().catch(() => {}); }, 1000); }); $(b).addEventListener('click', obudz); }
+  /* każdy przycisk z menu, także dodany później */
+  for (const b of document.querySelectorAll('#ekran .przyciski button')) { b.addEventListener('pointerdown', e => { if (e.button || e.pointerType !== 'mouse' || b.disabled) return; obudz(); setTimeout(() => { if (ctx && !gra1) ctx.suspend().catch(() => {}); }, 1000); }); b.addEventListener('click', obudz); }
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || !$('autorzy').hidden) return;
     if (e.code === 'KeyM' && !zepsuty) { przelacz(!wl); powiedz(wl ? 'Dźwięk włączony' : 'Dźwięk wyłączony'); } else if (gra.gramy && ctx?.state !== 'running') obudz();

@@ -234,11 +234,11 @@
 
   /* iglica jest cieńsza niż odstęp między punktami, którymi samolot sprawdza zderzenia, dlatego ma własne, gęste sprawdzenie skrzydeł i kadłuba */
   const cienkie = czesci.filter(p => p.cienka), obrys = [], v = new THREE.Vector3();
-  for (let x = -4.9; x < 5; x += .45) obrys.push([x, .6 + Math.abs(x) * .4], [x, 2.6]); for (let z = -7.8; z < 7; z += 1.4) obrys.push([0, z]);
+  for (let i = -16; i <= 16; i++) { const x = i * 6.85 / 16, a = Math.abs(x); obrys.push([x, a * .9 - 4.65], [x, 2.6]); if (a < 4.3) obrys.push([x, 7.1]); } for (let z = -11.1; z < 7.7; z += 1.4) obrys.push([0, z]);   /* F-22: przód i tył skrzydeł, stery, kadłub */
   function iglica(s, dt) {
     if (!wl) return false;
     for (const p of cienkie) {
-      if (pomijane.has(p.bud) || Math.abs(s.p.x - p.x) > 12 || Math.abs(s.p.z - p.z) > 12 || s.p.y > p.y1 + 9 || s.p.y < p.y0 - 9) continue;
+      if (pomijane.has(p.bud) || Math.abs(s.p.x - p.x) > 14 || Math.abs(s.p.z - p.z) > 14 || s.p.y > p.y1 + 12 || s.p.y < p.y0 - 12) continue;
       const ile = Math.max(2, Math.ceil(s.v.length() * dt / (p.a * 1.6 + .2)));   /* cienki maszt: sprawdzamy co kilkadziesiąt centymetrów drogi */
       for (const [x, z] of obrys) for (let c = 0; c < ile; c++) { v.set(x, 0, z).applyQuaternion(s.q).add(s.p).addScaledVector(s.v, -dt * c / ile); const k = p.a * (1 + (p.t - 1) * (v.y - p.y0) / (p.y1 - p.y0)) + .15; if (v.y > p.y0 && v.y < p.y1 && Math.abs(v.x - p.x) < k && Math.abs(v.z - p.z) < k) return true; }
     }

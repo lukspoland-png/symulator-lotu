@@ -6,7 +6,8 @@
   const D = L.dane = {
     masa: 9000, skrzydlo: 36, ciagMax: 75000,
     kolaY: 2.0, kolaZ: .7,                 /* koła główne względem środka samolotu */
-    punkty: [[0, -.1, -7.8], [0, .1, 6.8], [-4.9, -.1, 2.6], [4.9, -.1, 2.6], [0, -.85, -2], [0, -.85, 3], [0, 3.6, 6]],
+    /* obrys F-22, 13,7 x 18,8 m: nos, spód, końcówki i środki skrzydeł, stery na ogonie, czubki stateczników */
+    punkty: [[0, -.4, -11.1], [0, -1.2, -2], [0, -1.1, 3], [-6.85, -.55, 2], [6.85, -.55, 2], [-3.6, -.4, -1.4], [3.6, -.4, -1.4], [-2.9, -.35, 7.6], [2.9, -.35, 7.6], [-3.15, 2.6, 3.2], [3.15, 2.6, 3.2]],
   };
   const v1 = new Vector3(), v2 = new Vector3(), v3 = new Vector3(), sila = new Vector3(), rozkaz = new Vector3(), qi = new Quaternion(), dq = new Quaternion(), e = new Euler();
 
@@ -127,11 +128,14 @@
       else if (s.naZiemi && h > .02 && s.v.y <= spad) s.p.y = gr + kola;
       if (!s.naZiemi && (s.wLocie += dt) > 2) { s.przyziemienie = null; s.wyladowal = false; }
     }
+    /* z wysuniętym podwoziem o przechyle przy ziemi decyduje reguła 14 stopni powyżej, więc końcówki skrzydeł i ogon dostają luz;
+       większy na kołach i 2 s po oderwaniu, bo strzałki, które na pasie kierują, w powietrzu od razu przechylają samolot */
+    const krzywo = Math.abs(e.z) > 14 * ST, luz = s.wLocie < 2 ? 1.6 : s.podwozie > .95 && !krzywo && h < 1.5 ? .6 : 0;
     for (const k of D.punkty) {
       v2.set(k[0], k[1], k[2]).applyQuaternion(s.q).add(s.p);
       const t = T.wysokosc(v2.x, v2.z);
       if (v2.y < T.WODA && t < T.WODA) return rozbij(s, 'Samolot wpadł do wody.');
-      if (v2.y < t) return rozbij(s, s.podwozie < .95 && s.v.y > -8 && s.p.y < 5 ? 'Podwozie nie było wysunięte.' : 'Samolot uderzył w ziemię.');
+      if (v2.y < t - luz) return rozbij(s, s.podwozie > .95 && krzywo && Math.abs(k[0]) > 6 ? 'Skrzydło uderzyło o ziemię, samolot był za mocno przechylony.' : s.podwozie < .95 && s.v.y > -8 && s.p.y < 5 ? 'Podwozie nie było wysunięte.' : 'Samolot uderzył w ziemię.');
       const co = T.przeszkoda(v2.x, v2.y, v2.z);
       if (co) return rozbij(s, co === 'drzewo' ? 'Samolot zahaczył o drzewo.' : 'Samolot uderzył w budynek.');
     }

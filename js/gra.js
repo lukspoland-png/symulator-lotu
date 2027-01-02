@@ -3,7 +3,16 @@
   const L = globalThis.LOT, $ = id => document.getElementById(id);
   $('rok').textContent = new Date().getFullYear();
 
-  const renderer = new THREE.WebGLRenderer({ canvas: $('scena'), antialias: true, powerPreference: 'high-performance' });
+  $('b-autorzy').onclick = () => { $('autorzy').hidden = false; $('b-autorzy-zamknij').focus(); };
+  $('b-autorzy-zamknij').onclick = () => { $('autorzy').hidden = true; $('b-autorzy').focus(); };
+
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: $('scena'), antialias: true, powerPreference: 'high-performance' }); } catch (e) {
+    /* bez WebGL nie ma gry: LOT.gra nie powstaje, a menu mówi, co zrobić */
+    $('ekran-opis').textContent = 'Ta przeglądarka nie pokazuje teraz grafiki 3D (WebGL), więc gra nie może się uruchomić. Włącz w ustawieniach przeglądarki akcelerację sprzętową i uruchom przeglądarkę ponownie. Jeśli to nie pomoże, zaktualizuj przeglądarkę i sterownik karty graficznej albo otwórz grę w innej przeglądarce: Chrome, Edge lub Firefox.';
+    for (const b of document.querySelectorAll('#ekran .przyciski button')) b.disabled = true;
+    $('efekty').hidden = $('fps').hidden = true; throw e;
+  }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
   renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 0;   /* wzór jest w js/film.js, 0 = wyłączony */
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap;
@@ -28,9 +37,9 @@
     prosto(); odlamki.ukryj(); obrotKamery.copy(gra.stan.q); $('ekran').hidden = true; $('hud').hidden = false; document.activeElement?.blur();
   }
   const wroc = () => { $('ekran').hidden = true; gra.gramy = true; document.activeElement?.blur(); };
-  const pauza = () => { if (gra.gramy) ekran('Pauza', 'Lot jest zatrzymany.', true); else if (!$('b-wroc').hidden && !$('ekran').hidden) wroc(); };
+  const pauza = () => { if (gra.gramy) { if (!gra.stan.rozbity) ekran('Pauza', 'Lot jest zatrzymany.', true); } else if (!$('b-wroc').hidden && !$('ekran').hidden) wroc(); };
   $('b-pas').onclick = () => start('pas'); $('b-ladowanie').onclick = () => start('ladowanie'); $('b-wroc').onclick = wroc;
-  $('b-miasto').onclick = () => { if (!L.teren.miasto.wl) L.efekty.przelacz('miasto', true); start('miasto'); };
+  $('b-miasto').onclick = () => { if (L.efekty.przed) L.efekty.porownaj(); if (!L.teren.miasto.wl) L.efekty.przelacz('miasto', true); start('miasto'); };
   gra.start = start;
 
   /* ---------- klawiatura ---------- */
@@ -148,7 +157,5 @@
     requestAnimationFrame(klatka);
   }
   L.efekty.dodaj('kolor', L.film.efekt); L.efekty.podlacz(gra);
-  $('b-autorzy').onclick = () => { $('autorzy').hidden = false; $('b-autorzy-zamknij').focus(); };
-  $('b-autorzy-zamknij').onclick = () => { $('autorzy').hidden = true; $('b-autorzy').focus(); };
   requestAnimationFrame(klatka);
 })();

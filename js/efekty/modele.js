@@ -1,7 +1,8 @@
 /* EFEKT „Modele 3D”: gotowe modele zamiast prostych brył. Autorzy i licencje: modele/AUTORZY-MODELI.txt
    Pliki modele/*.js to modele GLB zapisane jako tekst, dzięki temu działają z dwukliku, bez serwera. */
 (function () {
-  const L = globalThis.LOT, m = L.materialy, T = L.teren, V3 = THREE.Vector3;
+  const L = globalThis.LOT; if (!L.gra) return;   /* bez WebGL o wszystkim mówi już menu */
+  const m = L.materialy, T = L.teren, V3 = THREE.Vector3;
   const napis = document.getElementById('ladowanie-modeli'), guziki = ['b-pas', 'b-ladowanie', 'b-miasto'].map(i => document.getElementById(i));
 
   /* numer w adresie pochodzi z zawartości pliku: niezmieniony model nie pobiera się od nowa */
@@ -232,7 +233,8 @@
     L.efekty.dodaj('modele', { wlacz() { pokaz(true); }, wylacz() { pokaz(false); }, klatka(g) { drz.klatka(g.kamera.position); gl.klatka(); } });
   }
 
-  guziki.forEach(g => { g.disabled = true; }); napis.textContent = 'Wczytuję modele…';
-  przygotuj().then(() => { napis.textContent = ''; }, e => { console.error(e); napis.textContent = 'Nie udało się wczytać modeli, gra działa na prostych bryłach.'; })
-    .finally(() => { L.miasto?.odslon(); guziki.forEach(g => { g.disabled = false; }); });
+  let stan = 'Wczytuję modele…'; const pisz = () => { napis.textContent = [stan, L.miasto?.bezGrafik && 'Nie udało się wczytać grafik miasta, budynki mają zwykłe kolory.'].filter(Boolean).join(' '); };
+  guziki.forEach(g => { g.disabled = true; }); pisz(); L.miasto?.gotowe.then(pisz);
+  przygotuj().then(() => { stan = ''; }, e => { console.error(e); stan = 'Nie udało się wczytać modeli, gra działa na prostych bryłach.'; })
+    .finally(() => { pisz(); L.miasto?.odslon(); guziki.forEach(g => { g.disabled = false; }); });
 })();

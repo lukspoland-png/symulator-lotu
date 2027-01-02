@@ -29,11 +29,11 @@
       pisz('h-pion', (s.v.y > .5 ? '↑ ' : s.v.y < -.5 ? '↓ ' : '') + liczba(Math.abs(s.v.y)) + ' m/s');
       pisz('h-ciag', liczba(s.ciag * 100) + '%'); const w = Math.round(s.ciag * 100) + '%'; if ($('h-ciag-pasek').style.width !== w) $('h-ciag-pasek').style.width = w;
       pisz('h-podw', s.podwozie > .95 ? 'wysunięte' : s.podwozie < .05 ? 'schowane' : 'w ruchu…'); pisz('h-klapy', s.klapyCel + ' z 2'); pisz('h-ham', s.hamulec > .5 ? 'tak' : 'nie'); pisz('h-g', liczba(s.g, 1) + ' g');
-      const nad = s.p.y - Math.max(L.teren.WODA, L.teren.wysokosc(s.p.x, s.p.z));
+      const pod = (x, z) => Math.max(L.teren.WODA, L.teren.wysokosc(x, z)), tu = pod(s.p.x, s.p.z), nad = s.p.y - tu;   /* nad wodą liczy się tafla, nie dno */
       let o = '';
       if (!s.rozbity && !s.naZiemi) {
         /* niski lot nad płaskim (miasto, dolina): łagodne zniżanie za 6 s to jeszcze nie alarm, chyba że teren przed nosem się podnosi */
-        const tu = L.teren.wysokosc(s.p.x, s.p.z), przodem = Math.max(...[3, 6].map(t => { const h = L.teren.wysokosc(s.p.x + s.v.x * t, s.p.z + s.v.z * t); return t > 3 && s.podwozieCel < 1 && s.v.y > -8 && h - tu < 15 ? -1 : h - (s.p.y + s.v.y * t); }));
+        const przodem = Math.max(...[3, 6].map(t => { const h = pod(s.p.x + s.v.x * t, s.p.z + s.v.z * t); return t > 3 && s.podwozieCel < 1 && s.v.y > -8 && h - tu < 15 ? -1 : h - (s.p.y + s.v.y * t); }));
         if (s.przeciagniecie) o = 'PRZECIĄGNIĘCIE! Opuść nos i dodaj ciągu';
         else if (nad < 150 && s.v.y < -1 && s.podwozieCel < 1 && s.predkosc * 3.6 < 430) o = 'PODWOZIE!';
         else if (przodem > 0 && (nad > 90 && s.v.y < -12 || s.podwozieCel < 1)) o = 'ZIEMIA! W GÓRĘ!';

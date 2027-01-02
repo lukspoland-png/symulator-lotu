@@ -96,6 +96,7 @@
     lista, krotkie,
     dodaj(id, efekt) { const p = lista.find(p => p.id === id); if (!p) throw new Error('Nieznany efekt: ' + id); p.efekt = efekt; p.chce = zapis[id] ?? true; ustal(); rysuj(); },
     przelacz(id, ma) { const p = lista.find(p => p.id === id); p.chce = ma; zapis[id] = ma; try { localStorage.setItem(KLUCZ, JSON.stringify(zapis)); } catch { /* tryb prywatny */ } ustal(); rysuj(); },
+    get przed() { return przed; },
     porownaj() { if (!lista.some(p => p.efekt)) return; przed = !przed; ustal(); rysuj(); },
     panel() { const t = $('efekty-tresc'); t.hidden = !t.hidden; koniecListy.style.height = 0; $('efekty-tytul').setAttribute('aria-expanded', String(!t.hidden)); },
     podlacz(g) { gra = g; g.scena.onAfterRender = budujKrotkie; ustal(); rysuj(); },
